@@ -186,6 +186,28 @@ Si el servicio está disponible pero falla la extracción con el modelo, la apli
 
 El rótulo **«SIMULACIÓN» de la cabecera se refiere a la clasificación de Jev**. Puede seguir apareciendo mientras Entidades utiliza GLiNER real: no cambia el motor elegido para la extracción.
 
+#### Qué puede y qué no puede hacer GLiNER
+
+La pestaña **3 · Entidades** muestra este mismo resumen en un bloque desplegable. Conviene leerlo antes de diseñar etiquetas, para no pedirle al modelo tareas que no puede realizar.
+
+GLiNER es un modelo de **extracción** de entidades basado en un codificador bidireccional (Zaratiana et al., 2024): recibe un texto y una lista de tipos de entidad escritos en lenguaje natural, y devuelve los fragmentos del texto que corresponden a esos tipos. GLiNER2 amplía esta arquitectura a clasificación, extracción estructurada y relaciones mediante una interfaz de esquemas, con modelos compactos que funcionan en CPU (Zaratiana et al., 2025).
+
+| Sí puede | No puede (no se lo pida) |
+| --- | --- |
+| Localizar entidades de **tipos definidos por usted** (nombre y descripción, con ejemplos), sin reentrenar (cero disparos). | **Inferir información implícita** ni razonar: solo extrae lo que el texto dice literalmente. Para juicios («cliente insatisfecho», «queja grave») use la clasificación de **1 · Definición**. |
+| Devolver cada entidad **literal**, con su posición en el texto y una confianza de 0 a 1; el **umbral** descarta las de menor confianza. Esta consola descarta además cualquier fragmento cuya posición no coincida con el texto original. | Resumir, reformular, traducir, responder preguntas o generar texto. |
+| Reconocer nombres propios, productos, organizaciones, cifras con unidad, fechas, métodos o conceptos **mencionados explícitamente**. | Normalizar o calcular: convertir fechas, sumar importes, unificar sinónimos o contar apariciones. |
+| Procesar textos largos en fragmentos solapados (aquí, `extract_entities_long` con 384 palabras y 64 de solapamiento). | Relacionar entidades entre sí o clasificar el documento: el paquete `gliner2` ofrece `extract_relations`, `classify_text` y `extract_json`, pero **esta consola solo usa la extracción de entidades**. |
+| Ejecutarse **en local y en CPU**, sin enviar el texto fuera del equipo; modelo inglés (`fastino/gliner2.5-base-v1`) o multilingüe (`fastino/gliner2-multi-v1`). | Garantizar exhaustividad o corrección: una confianza alta no equivale a verdad. En la evaluación publicada, GLiNER2 obtiene un F1 medio de 0,590 en CrossNER frente a 0,599 de GPT-4o, y queda por debajo de GPT-4o en clasificación de textos (exactitud media 0,72 frente a 0,84). |
+
+**Cómo pedirle bien.** Formule etiquetas que nombren *cosas que se pueden subrayar en el texto* («marca de producto», «importe en euros», «técnica de análisis»), añada una descripción breve con ejemplos («como X, Y, Z») y elija el modelo multilingüe para textos en castellano. Evite etiquetas que exijan valoración o deducción. En la práctica, el resultado cambia con la redacción de la etiqueta y de su descripción: pruebe variantes con textos de ejemplo antes de procesar un lote.
+
+Fuentes:
+
+- Zaratiana, U., Tomeh, N., Holat, P. y Charnois, T. (2024). *GLiNER: Generalist Model for Named Entity Recognition using Bidirectional Transformer*. Proceedings of NAACL 2024. [ACL Anthology](https://aclanthology.org/2024.naacl-long.300) · [arXiv:2311.08526](https://arxiv.org/abs/2311.08526).
+- Zaratiana, U., Pasternak, G., Boyd, O., Hurn-Maloney, G. y Lewis, A. (2025). *GLiNER2: An Efficient Multi-Task Information Extraction System with Schema-Driven Interface*. [arXiv:2507.18546](https://arxiv.org/abs/2507.18546) (versión de demostración en EMNLP 2025).
+- Documentación del paquete `gliner2`: [github.com/fastino-ai/GLiNER2](https://github.com/fastino-ai/GLiNER2).
+
 #### En las siguientes sesiones
 
 Ejecute **`INICIAR.bat`** o **`sh iniciar.sh`**, mantenga abierta su ventana y use **GLiNER local** en Entidades. No necesita reinstalarlo ni activar el entorno a mano. **No abra `index.html` directamente para usar el modelo real.**
@@ -238,7 +260,8 @@ Así, **Jev clasifica mediante la API real y GLiNER extrae entidades con el mode
 - **Lotes CSV:** clasificar varios textos y exportar resultados a CSV o JSON.
 - **Entidades:** definir etiquetas y comparar simulación léxica con GLiNER2 real.
 - **Laboratorio de fórmulas:** explorar los cálculos de confianza paso a paso.
-- **Plantillas propias:** guardar, exportar e importar preguntas y etiquetas.
+- **Plantillas:** en **1 · Definición**, el bloque **Plantilla** ofrece tres orígenes excluyentes: **Incluida o guardada** (elegir de la lista y **Cargar**), **Nueva en blanco** (vaciar el esquema) y **Desde mi equipo** (abrir un `.json` exportado: se añade a «Mis plantillas» y se carga). Debajo, **Guardar el esquema actual como plantilla** guarda en el navegador o exporta a un archivo.
+- **Respuestas clave:** en **2 · Resultados**, las probabilidades iguales o superiores a un **umbral crítico** (0,60 por defecto, configurable) se resaltan en fluorescente y con la marca **▲ CLAVE**, en el detalle y en el resumen de cada fila. Puede filtrar los registros que las contienen y abrir su detalle automáticamente. El resalte indica dónde concentra el modelo su respuesta, no que sea correcta.
 
 La opción **Reutilizar resultados anteriores** conserva respuestas verificadas de Jev durante 24 horas en ese navegador. No guarda en esa caché el texto de entrada ni la clave; sí guarda las respuestas. Puede desactivarla o pulsar **Vaciar caché**. Las plantillas propias también pueden contener los textos que haya guardado como ejemplos. Cada dirección y puerto tiene su propio almacenamiento: use Exportar/Importar para trasladar plantillas.
 
@@ -260,6 +283,8 @@ El repositorio incluye reglas para excluir configuraciones privadas, rutas local
 | La página se abrió como archivo / sin servidor local | Ejecute el lanzador y use la dirección que muestra su ventana. |
 | «Iniciando GLiNER…» | Espere; la interfaz comprueba el servicio durante un máximo de dos minutos. |
 | GLiNER no está disponible | Cierre el servidor, ejecute el instalador, compruebe su mensaje final y vuelva a iniciar. |
+| «Puerto ocupado por otro programa» (antes: «No encontrado… no pudo verificar el motor») | Otro programa, por ejemplo otra copia de la consola u otra aplicación con GLiNER, usa el puerto 8765. Ciérrelo y vuelva a abrir el lanzador: la aplicación elige ahora un puerto libre automáticamente y lo indica en su ventana. |
+| «El servicio GLiNER se cerró al arrancar» / «instalado, pero no carga» | Ejecute de nuevo `INSTALAR_GLINER` y vuelva a iniciar. Los «Detalles técnicos» del aviso incluyen las últimas líneas de `gliner_service.log` para pedir ayuda. |
 | HTTP 401 en TypeSafe | Revise su clave personal y la configuración del servidor. |
 | HTTP 429 / 529 | Espere y vuelva a intentarlo si se agotan los reintentos automáticos. |
 | Se ve una versión antigua | Recargue con `Ctrl+F5`. |

@@ -9,18 +9,19 @@
   <title>JEV · Banco de pruebas de System One</title>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/cache.css">
+  <link rel="stylesheet" href="css/ui.css">
 </head>
 <body class="bg-[#F8F8F9] text-swiss-black font-sans min-h-screen flex flex-col antialiased selection:bg-swiss-red selection:text-white">
 
   <!-- ===== CABECERA ===== -->
   <header class="bg-white border-b border-swiss-border sticky top-0 z-40">
-    <div class="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <div class="jx-hdr max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center space-x-4 min-w-0">
         <div class="w-8 h-8 bg-swiss-red flex items-center justify-center text-white font-black text-base shrink-0" aria-hidden="true">+</div>
         <div class="min-w-0">
           <div class="flex items-center space-x-2">
             <span class="font-extrabold text-sm sm:text-base tracking-tight uppercase truncate">JEV // System One</span>
-            <span class="text-[10px] bg-black text-white px-1.5 py-0.5 font-mono uppercase tracking-widest font-semibold">Banco de pruebas</span>
+            <span class="jx-hide-xs whitespace-nowrap text-[10px] bg-black text-white px-1.5 py-0.5 font-mono uppercase tracking-widest font-semibold">Banco de pruebas</span>
           </div>
           <p id="app-subtitle" class="text-[10px] font-mono text-swiss-grayDark hidden sm:block tracking-tight uppercase">Clasificación con TypeSafe AI · Simulación sin API · Extracción de entidades con GLiNER</p>
         </div>
@@ -38,15 +39,15 @@
 
   <!-- ===== PESTAÑAS ===== -->
   <div class="bg-white border-b border-swiss-border">
-    <div class="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center gap-3">
-      <nav class="flex space-x-1 sm:space-x-6 -mb-px text-xs font-mono tracking-wider uppercase font-semibold overflow-x-auto" role="tablist" aria-label="Secciones">
+    <div class="jx-tabbar max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8">
+      <nav class="jx-tabs flex space-x-1 sm:space-x-6 -mb-px text-xs font-mono tracking-wider uppercase font-semibold overflow-x-auto" role="tablist" aria-label="Secciones">
         <button role="tab" data-act="tab" data-tab="workspace" id="tab-btn-workspace" class="tab-btn py-3.5 px-2 whitespace-nowrap">1 · Definición</button>
         <button role="tab" data-act="tab" data-tab="results" id="tab-btn-results" class="tab-btn py-3.5 px-2 whitespace-nowrap">2 · Resultados <span id="results-count" class="ml-1 bg-swiss-grayBg border border-swiss-border px-1.5 text-[10px]">0</span></button>
         <button role="tab" data-act="tab" data-tab="entities" id="tab-btn-entities" class="tab-btn py-3.5 px-2 whitespace-nowrap">3 · Entidades (GLiNER)</button>
         <button role="tab" data-act="tab" data-tab="lab" id="tab-btn-lab" class="tab-btn py-3.5 px-2 whitespace-nowrap">4 · Laboratorio de fórmulas</button>
         <button role="tab" data-act="tab" data-tab="payload" id="tab-btn-payload" class="tab-btn py-3.5 px-2 whitespace-nowrap">5 · Protocolo</button>
       </nav>
-      <div class="py-2 flex items-center gap-2 shrink-0">
+      <div class="jx-runzone py-2 flex items-center gap-2">
         <span id="run-progress" class="hidden text-xs font-mono text-swiss-grayDark"></span>
         <button id="cancel-btn" data-act="cancel" class="hidden px-3 py-2 text-xs font-mono uppercase tracking-wider border border-swiss-black hover:bg-swiss-black hover:text-white">Cancelar</button>
         <button id="run-btn" data-act="run" class="bg-swiss-red hover:bg-swiss-redHover disabled:opacity-50 text-white px-5 py-2 text-xs font-mono uppercase tracking-wider font-bold">Ejecutar clasificación</button>
@@ -61,31 +62,55 @@
     <div id="view-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
       <section class="lg:col-span-6 space-y-5" aria-labelledby="h-schema">
-        <div class="border-b-2 border-swiss-black pb-2 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="h-schema" class="text-xl font-extrabold uppercase tracking-tight">Esquema de criterios</h2>
-            <p class="text-xs text-swiss-grayDark font-mono mt-0.5">Preguntas Choice, Score y Noul que recibirá cada registro</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
-            <label for="preset-select" class="font-bold">Plantilla:</label>
-            <select id="preset-select" class="border border-swiss-border px-2 py-1 bg-white max-w-[15rem]"></select>
-            <button data-act="load-preset" class="px-2.5 py-1 border border-swiss-black hover:bg-swiss-black hover:text-white">Cargar</button>
-            <button data-act="def-new" title="Vacía el esquema para crear una plantilla desde cero" class="px-2.5 py-1 border border-swiss-black hover:bg-swiss-black hover:text-white">Nueva en blanco</button>
-          </div>
+        <div class="border-b-2 border-swiss-black pb-2">
+          <h2 id="h-schema" class="text-xl font-extrabold uppercase tracking-tight">Esquema de criterios</h2>
+          <p class="text-xs text-swiss-grayDark font-mono mt-0.5">Preguntas Choice, Score y Noul que recibirá cada registro</p>
         </div>
-        <div class="space-y-2 text-xs font-mono border-t border-swiss-border pt-2">
-          <div class="grid items-center gap-2" style="grid-template-columns: auto minmax(0, 1fr) auto;">
-            <label for="def-tpl-name" class="font-bold">Mi plantilla:</label>
-            <input id="def-tpl-name" maxlength="60" placeholder="Nombre (p. ej. Opiniones sobre IA)" class="border border-swiss-border px-2 py-1 min-w-0 max-w-full" style="width: 100%;">
-            <button data-act="def-tpl-save" class="px-2.5 py-1 border border-swiss-black hover:bg-swiss-black hover:text-white">Guardar</button>
+
+        <fieldset class="jx-tpl" aria-describedby="tpl-help">
+          <legend class="jx-tpl-legend">Plantilla <span class="jx-tpl-legend-sub">· ¿de dónde parte el esquema?</span></legend>
+          <div class="jx-seg" role="radiogroup" aria-label="Origen de la plantilla">
+            <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="library" checked><span><strong>Incluida o guardada</strong><small>Elegir de la lista</small></span></label>
+            <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="blank"><span><strong>Nueva en blanco</strong><small>Empezar desde cero</small></span></label>
+            <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="file"><span><strong>Desde mi equipo</strong><small>Abrir un archivo .json</small></span></label>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-          <button id="def-tpl-delete" data-act="def-tpl-delete" class="px-2.5 py-1 border border-swiss-border hover:border-swiss-red hover:text-swiss-red">Eliminar la seleccionada</button>
-          <button data-act="def-tpl-export" class="px-2.5 py-1 border border-swiss-border hover:bg-swiss-grayBg">Exportar</button>
-          <button data-act="def-tpl-import" class="px-2.5 py-1 border border-swiss-border hover:bg-swiss-grayBg">Importar</button>
-          <input id="def-tpl-file" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" aria-label="Importar plantillas de preguntas JSON">
+
+          <div id="tpl-pane-library" class="jx-tpl-pane" data-origin="library">
+            <div class="jx-tpl-row">
+              <label for="preset-select" class="font-bold">Plantilla:</label>
+              <select id="preset-select" class="border border-swiss-border px-2 py-1 bg-white"></select>
+              <button data-act="load-preset" class="jx-btn-primary">Cargar</button>
+            </div>
+            <p class="jx-tpl-note">Sustituye las preguntas actuales por las de la plantilla elegida. Las incluidas vienen con la aplicación; las de «Mis plantillas» están guardadas en este navegador. <button id="def-tpl-delete" data-act="def-tpl-delete" class="jx-link-danger">Eliminar la seleccionada</button></p>
           </div>
-        </div>
+
+          <div id="tpl-pane-blank" class="jx-tpl-pane hidden" data-origin="blank">
+            <div class="jx-tpl-row">
+              <button data-act="def-new" class="jx-btn-primary">Empezar con el esquema vacío</button>
+            </div>
+            <p class="jx-tpl-note">Vacía las preguntas actuales para crear una plantilla desde cero con «+ Choice», «+ Score» o «+ Noul». Las plantillas guardadas no se modifican.</p>
+          </div>
+
+          <div id="tpl-pane-file" class="jx-tpl-pane hidden" data-origin="file">
+            <div class="jx-tpl-row">
+              <button data-act="def-tpl-import" class="jx-btn-primary">Elegir archivo…</button>
+              <input id="def-tpl-file" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" aria-label="Cargar plantillas de preguntas desde un archivo JSON">
+            </div>
+            <p class="jx-tpl-note">Archivo <code>.json</code> exportado desde esta consola (una o varias plantillas). Se añaden a «Mis plantillas» y la primera se carga en el esquema.</p>
+          </div>
+
+          <details class="jx-tpl-save">
+            <summary>Guardar el esquema actual como plantilla</summary>
+            <div class="jx-tpl-row mt-2">
+              <label for="def-tpl-name" class="font-bold">Nombre:</label>
+              <input id="def-tpl-name" maxlength="60" placeholder="p. ej. Opiniones sobre IA" class="border border-swiss-border px-2 py-1">
+              <button data-act="def-tpl-save" class="jx-btn">Guardar en este navegador</button>
+              <button data-act="def-tpl-export" class="jx-btn">Exportar mis plantillas (.json)</button>
+            </div>
+            <p class="jx-tpl-note">«Guardar» la añade a «Mis plantillas» (con el texto de ejemplo actual). «Exportar» descarga un archivo para conservarlo, compartirlo o abrirlo en otro equipo con «Desde mi equipo».</p>
+          </details>
+          <p id="tpl-help" class="sr-only">Elija el origen de la plantilla y use el botón de ese apartado.</p>
+        </fieldset>
 
         <div id="schema-errors" class="hidden border-l-4 border-swiss-red bg-red-50 p-3 text-xs font-mono space-y-1" role="alert"></div>
         <div id="questions-container" class="space-y-4"></div>
@@ -173,6 +198,22 @@
       <div id="sim-warning" class="hidden border-l-4 border-yellow-500 bg-yellow-50 p-3 text-xs font-mono leading-relaxed" role="note"><strong>Resultados de simulación.</strong> Los ha producido el simulador local, que no es Jev ni reproduce su criterio: sirven para practicar el flujo y depurar el esquema, no como clasificación válida de sus datos. Para clasificar de verdad use el modo API real.</div>
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="metrics"></div>
       <div id="noul-review" class="hidden border-l-4 border-yellow-500 bg-yellow-50 p-3 text-xs font-mono"></div>
+      <section id="key-bar" class="jx-keybar" aria-labelledby="key-bar-title">
+        <div class="jx-keybar-top">
+          <h3 id="key-bar-title"><span class="jx-key-tag" aria-hidden="true">▲ CLAVE</span> Respuestas clave</h3>
+          <div class="jx-keybar-ctrl">
+            <label for="key-threshold" class="font-bold">Umbral crítico</label>
+            <input type="number" id="key-threshold" min="0.05" max="0.99" step="0.05" value="0.60" aria-describedby="key-bar-help">
+            <button type="button" data-act="key-reset" class="jx-btn">Restablecer (0,60)</button>
+          </div>
+        </div>
+        <p id="key-bar-help" class="jx-keybar-help">En «Detalle» se resaltan en fluorescente, y con la marca «▲ CLAVE» para no depender del color, las probabilidades <strong>iguales o superiores</strong> al umbral: la de cada opción en Choice, la de cada nivel en Score y la probabilidad <em>p</em> de «sí» en Noul. La marca también aparece en el resumen de la fila. Indica dónde concentra el modelo su respuesta, no que sea correcta. Con 0,60 una opción reúne al menos tres quintas partes de la probabilidad; súbalo (p. ej. 0,80) para ver solo los casos más nítidos.</p>
+        <div class="jx-keybar-bottom">
+          <span id="key-count" role="status">Sin resultados todavía</span>
+          <label><input type="checkbox" id="key-only"> Mostrar solo registros con respuestas clave</label>
+          <label><input type="checkbox" id="key-open"> Abrir su detalle automáticamente</label>
+        </div>
+      </section>
       <div class="bg-white border border-swiss-border overflow-hidden">
         <div class="p-4 border-b border-swiss-border flex flex-wrap justify-between items-center gap-3">
           <div class="flex items-center gap-3">
@@ -200,6 +241,36 @@
 
     <!-- ===== VISTA 3: ENTIDADES ===== -->
     <div id="view-entities" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <details id="gliner-scope" class="jx-scope" style="grid-column:1/-1" open>
+        <summary>Qué puede y qué no puede hacer GLiNER <span class="jx-tpl-legend-sub">· léalo antes de definir etiquetas</span></summary>
+        <div class="jx-scope-body">
+          <p class="jx-scope-lead">GLiNER es un modelo de <strong>extracción</strong>: busca en el texto fragmentos literales que encajen con las etiquetas que usted describe. No es un modelo generativo ni conversacional; no escribe, no deduce y no razona.</p>
+          <div class="jx-scope-grid">
+            <div class="jx-scope-col yes">
+              <h4>Sí puede</h4>
+              <ul>
+                <li>Localizar entidades de <strong>tipos que usted define</strong> en lenguaje natural (nombre y descripción), sin reentrenar el modelo (cero disparos).</li>
+                <li>Devolver cada entidad <strong>tal como aparece</strong> en el texto, con su posición exacta y una confianza entre 0 y 1; el <strong>umbral</strong> descarta las de menor confianza.</li>
+                <li>Reconocer nombres propios, productos, organizaciones, cifras con su unidad, fechas, métodos o conceptos <strong>mencionados explícitamente</strong>.</li>
+                <li>Procesar textos largos troceándolos en fragmentos solapados (aquí, 384 palabras con 64 de solapamiento).</li>
+                <li>Funcionar en <strong>local y en CPU</strong>: el texto no sale de su equipo. Para castellano u otras lenguas, use el modelo «Multilingüe».</li>
+              </ul>
+            </div>
+            <div class="jx-scope-col no">
+              <h4>No puede (no se lo pida)</h4>
+              <ul>
+                <li><strong>Inferir lo implícito</strong> ni razonar: si el texto no lo dice, no lo extrae (p. ej., «cliente insatisfecho» cuando solo hay una queja). Para juicios use la clasificación de «1 · Definición».</li>
+                <li>Resumir, reformular, traducir, responder preguntas ni generar texto nuevo.</li>
+                <li>Normalizar o calcular: no convierte fechas, no suma importes, no unifica sinónimos ni cuenta apariciones.</li>
+                <li>Relacionar entidades entre sí o clasificar el documento completo: el paquete <code>gliner2</code> ofrece relaciones, clasificación y extracción estructurada, pero <strong>esta consola solo usa la extracción de entidades</strong>.</li>
+                <li>Garantizar que la lista es completa o correcta: una confianza alta no equivale a verdad. En las pruebas publicadas, GLiNER2 rinde cerca de GPT-4o en entidades (F1 medio 0,590 frente a 0,599 en CrossNER), pero por debajo en clasificación de textos.</li>
+              </ul>
+            </div>
+          </div>
+          <p class="jx-scope-tip"><strong>Cómo pedirle bien:</strong> etiquetas que nombren <em>cosas que se pueden subrayar</em> («marca de producto», «importe en euros», «técnica de análisis»), con una descripción breve y ejemplos («como X, Y, Z»). Evite etiquetas que exijan valoración («queja grave», «motivo real del abandono»): GLiNER solo puede devolver fragmentos del texto, y en la práctica el resultado cambia con la redacción de la etiqueta y de su descripción.</p>
+          <p class="jx-scope-src">Fuentes: Zaratiana, Tomeh, Holat y Charnois (2024), «GLiNER: Generalist Model for Named Entity Recognition using Bidirectional Transformer», NAACL 2024 (<a href="https://aclanthology.org/2024.naacl-long.300" target="_blank" rel="noopener noreferrer">ACL Anthology</a>); Zaratiana, Pasternak, Boyd, Hurn-Maloney y Lewis (2025), «GLiNER2: An Efficient Multi-Task Information Extraction System with Schema-Driven Interface» (<a href="https://arxiv.org/abs/2507.18546" target="_blank" rel="noopener noreferrer">arXiv:2507.18546</a>); documentación del paquete (<a href="https://github.com/fastino-ai/GLiNER2" target="_blank" rel="noopener noreferrer">fastino-ai/GLiNER2</a>). Detalle en el README.</p>
+        </div>
+      </details>
       <section class="lg:col-span-5 space-y-4" aria-labelledby="h-ner">
         <div class="border-b-2 border-swiss-black pb-2">
           <h2 id="h-ner" class="text-xl font-extrabold uppercase tracking-tight">Extracción de entidades</h2>
@@ -251,22 +322,22 @@
     <div id="view-lab" class="hidden space-y-6"></div>
 
     <!-- ===== VISTA 5: PROTOCOLO ===== -->
-    <div id="view-payload" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white border border-swiss-border p-5 space-y-3">
-        <div class="flex items-center justify-between border-b border-swiss-border pb-2">
+    <div id="view-payload" class="jx-proto hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="jx-proto-card bg-white border border-swiss-border p-5">
+        <div class="jx-proto-head border-b border-swiss-border pb-2">
           <h3 class="text-xs font-mono uppercase font-bold tracking-wider">Preguntas compiladas (<code>questions</code>)</h3>
           <button data-act="copy" data-target="questions-json" class="text-xs font-mono border border-swiss-black px-2 py-0.5 hover:bg-swiss-black hover:text-white">Copiar</button>
         </div>
-        <pre id="questions-json" class="font-mono text-xs bg-[#111111] text-[#E5E5EA] p-4 overflow-auto max-h-[28rem] whitespace-pre-wrap break-words"></pre>
+        <pre id="questions-json" class="jx-proto-pre font-mono text-xs bg-[#111111] text-[#E5E5EA] p-4 overflow-auto whitespace-pre-wrap break-words" tabindex="0" aria-label="JSON de las preguntas compiladas"></pre>
       </div>
-      <div class="bg-white border border-swiss-border p-5 space-y-3">
-        <div class="flex items-center justify-between border-b border-swiss-border pb-2">
+      <div class="jx-proto-card bg-white border border-swiss-border p-5">
+        <div class="jx-proto-head border-b border-swiss-border pb-2">
           <h3 class="text-xs font-mono uppercase font-bold tracking-wider">Cuerpo completo de <code>POST /v1/systemone</code> (primer registro)</h3>
           <button data-act="copy" data-target="payload-json" class="text-xs font-mono border border-swiss-black px-2 py-0.5 hover:bg-swiss-black hover:text-white">Copiar</button>
         </div>
-        <pre id="payload-json" class="font-mono text-xs bg-[#111111] text-[#E5E5EA] p-4 overflow-auto max-h-[28rem] whitespace-pre-wrap break-words"></pre>
-        <p class="text-[11px] font-mono text-swiss-grayDark">La clave de API nunca forma parte del cuerpo: viaja en la cabecera <code>Authorization: Bearer …</code> que añade <code>jev_server.py</code>.</p>
+        <pre id="payload-json" class="jx-proto-pre font-mono text-xs bg-[#111111] text-[#E5E5EA] p-4 overflow-auto whitespace-pre-wrap break-words" tabindex="0" aria-label="JSON del cuerpo de la petición"></pre>
       </div>
+      <p class="jx-proto-note text-[11px] font-mono text-swiss-grayDark">La clave de API nunca forma parte del cuerpo: viaja en la cabecera <code>Authorization: Bearer …</code> que añade <code>jev_server.py</code>.</p>
     </div>
   </main>
   <footer class="development-credit"><small>Desarrollo técnico coordinado por Manuel Jesús Sánchez Franco, con asistencia de inteligencia artificial en tareas de programación y revisión y corrección de textos.</small></footer>
