@@ -498,9 +498,10 @@
 
   function noulDecisionOf(p) { return F.noulDecision(p, S.noulNo, S.noulYes); }
 
-  /* ── Respuestas clave: probabilidades ≥ umbral crítico (S.keyThreshold). Se marcan con color y con texto («▲ CLAVE»). ── */
+  /* ── Respuestas clave: probabilidades ≥ umbral crítico (S.keyThreshold). Se resaltan con un fondo fluorescente y un borde fino
+   *    (no solo color); un texto oculto las anuncia a los lectores de pantalla. Sin etiquetas visibles repetidas. ── */
   const isKey = (v) => typeof v === 'number' && isFinite(v) && v >= S.keyThreshold;
-  const KEY_TAG = '<span class="jx-key-tag" title="Respuesta clave: probabilidad igual o superior al umbral crítico">▲ CLAVE</span>';
+  const KEY_SR = '<span class="sr-only"> (respuesta clave)</span>';
   function keyValues(q, a) {
     if (!a) return [];
     if (q.type === 'choice') return a.probabilities ? Object.keys(a.probabilities).map((k) => Number(a.probabilities[k])) : [Number(a.confidence)];
@@ -520,8 +521,8 @@
         else if (q.type === 'score') { const n = q.criteria.length; const s = Number(a.score); main = '<span class="font-bold">' + fmt(s, 2) + '</span> <span class="text-swiss-grayDark">/ ' + (n - 1) + ' · nivel ' + F.nearestLevel(s, n) + ' · norm. ' + fmt(F.normalizedScore(s, n), 2) + ' · conf. ' + fmt(Number(a.confidence), 2) + '</span>'; }
         else { const v = Number(a.noul); const d = DECISION[noulDecisionOf(v)]; main = '<span class="font-bold">' + fmt(v, 3) + '</span> <span class="px-1.5 border ' + d[1] + '">' + d[0] + '</span>'; }
       }
-      const key = a && answerIsKey(q, a) ? ' ' + KEY_TAG : '';
-      return '<div class="py-0.5"><span class="font-mono text-[11px] bg-swiss-grayBg border border-swiss-border px-1 mr-1.5">' + esc(id) + '</span>' + main + key + warn + '</div>';
+      const key = a && answerIsKey(q, a);
+      return '<div class="py-0.5"><span class="font-mono text-[11px] bg-swiss-grayBg border border-swiss-border px-1 mr-1.5">' + esc(id) + '</span>' + (key ? '<span class="jx-key-mark">' + main + KEY_SR + '</span>' : main) + warn + '</div>';
     }).join('');
   }
 
@@ -533,14 +534,14 @@
       if (q.type === 'choice' && a.probabilities) {
         Object.keys(a.probabilities).sort((x, y) => a.probabilities[y] - a.probabilities[x]).forEach((k) => {
           const kk = isKey(Number(a.probabilities[k]));
-          h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-3 font-mono truncate' + (k === a.choice ? ' font-bold' : '') + '" title="' + esc(k) + '">' + esc(k) + '</span><div class="col-span-6">' + bar(a.probabilities[k], k === a.choice ? 'bg-swiss-red' : 'bg-swiss-grayMid') + '</div><span class="col-span-3 font-mono text-right">' + (kk ? KEY_TAG + ' ' : '') + fmt(a.probabilities[k], 3) + '</span></div>';
+          h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-3 font-mono truncate' + (k === a.choice ? ' font-bold' : '') + '" title="' + esc(k) + '">' + esc(k) + '</span><div class="col-span-6">' + bar(a.probabilities[k], k === a.choice ? 'bg-swiss-red' : 'bg-swiss-grayMid') + '</div><span class="col-span-3 font-mono text-right">' + fmt(a.probabilities[k], 3) + (kk ? KEY_SR : '') + '</span></div>';
         });
       } else if (q.type === 'score') {
         const p = scoreProbArray(a, q.criteria.length);
-        p.forEach((v, i) => { const kk = isKey(v); h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-1 font-mono">' + i + '</span><span class="col-span-4 truncate" title="' + esc(q.criteria[i]) + '">' + esc(clip(q.criteria[i], 48)) + '</span><div class="col-span-4">' + bar(isFinite(v) ? v : 0, 'bg-swiss-red') + '</div><span class="col-span-3 font-mono text-right">' + (kk ? KEY_TAG + ' ' : '') + fmt(v, 3) + '</span></div>'; });
+        p.forEach((v, i) => { const kk = isKey(v); h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-1 font-mono">' + i + '</span><span class="col-span-4 truncate" title="' + esc(q.criteria[i]) + '">' + esc(clip(q.criteria[i], 48)) + '</span><div class="col-span-4">' + bar(isFinite(v) ? v : 0, 'bg-swiss-red') + '</div><span class="col-span-3 font-mono text-right">' + fmt(v, 3) + (kk ? KEY_SR : '') + '</span></div>'; });
       } else if (q.type === 'noul') {
         const kk = isKey(Number(a.noul));
-        h += '<div class="font-mono py-0.5' + (kk ? ' jx-key-row' : '') + '">' + (kk ? KEY_TAG + ' ' : '') + 'noul = ' + fmt(Number(a.noul), 4) + ' · confianza derivada |2p−1| = ' + fmt(F.noulConfidence(Number(a.noul)), 3) + '</div>';
+        h += '<div class="font-mono py-0.5' + (kk ? ' jx-key-row' : '') + '">' + 'noul = ' + fmt(Number(a.noul), 4) + ' · confianza derivada |2p−1| = ' + fmt(F.noulConfidence(Number(a.noul)), 3) + (kk ? KEY_SR : '') + '</div>';
       }
       const ck = r.checks && r.checks[id];
       h += ck ? '<div class="mt-1 font-mono ' + (ck.ok ? 'text-green-800' : 'text-swiss-red') + '">' + (ck.ok ? '✓ coherente con las fórmulas de la documentación' : '⚠ ' + esc(ck.issues.join(' · '))) + '</div>' : '';
@@ -615,7 +616,7 @@
   function paintKeyBar(keyRecs, total) {
     const el = $('key-threshold'); if (el && document.activeElement !== el) el.value = S.keyThreshold.toFixed(2);
     const out = $('key-count');
-    if (out) out.textContent = total ? keyRecs + ' de ' + total + ' registros con al menos una respuesta clave' : 'Sin resultados todavía';
+    if (out) out.textContent = total ? keyRecs + ' de ' + total + ' registros' : '';
     const only = $('key-only'); if (only) only.checked = !!S.keyOnly;
     const open = $('key-open'); if (open) open.checked = !!S.keyOpen;
   }
@@ -787,7 +788,7 @@
   function fillDefSelect(selected) {
     const opt = (k, p) => '<option value="' + esc(k) + '">' + esc(p.label) + '</option>';
     const mine = Object.keys(defCustom);
-    $('preset-select').innerHTML = Object.keys(PRE.PRESETS).map((k) => opt(k, PRE.PRESETS[k])).join('') +
+    $('preset-select').innerHTML = '<optgroup label="Plantillas de ejemplo">' + Object.keys(PRE.PRESETS).map((k) => opt(k, PRE.PRESETS[k])).join('') + '</optgroup>' +
       (mine.length ? '<optgroup label="Mis plantillas">' + mine.map((k) => opt(k, defCustom[k])).join('') + '</optgroup>' : '');
     if (selected && getPreset(selected)) $('preset-select').value = selected;
     paintDefTplButtons();
@@ -941,7 +942,7 @@
       case 'export-csv': exportCsv(); break;
       case 'export-json': exportJson(); break;
       case 'more-rows': S.shown += LIMITS.page; renderResults(); break;
-      case 'key-reset': setKeyThreshold(KEY_DEFAULT); toast('Umbral crítico restablecido a ' + KEY_DEFAULT.toFixed(2)); break;
+      case 'key-reset': setKeyThreshold(KEY_DEFAULT); toast('Umbral restablecido a 0,60'); break;
       case 'copy': copyText($(el.dataset.target).textContent); break;
       default: break;
     }
@@ -959,7 +960,6 @@
     $('preset-select').addEventListener('change', paintDefTplButtons);
     document.querySelectorAll('input[name=tpl-origin]').forEach((r) => r.addEventListener('change', () => { if (r.checked) paintTplOrigin(r.value); }));
     paintTplOrigin('library');
-    { const sc = $('gliner-scope'); if (sc) { if (store.get('localStorage', 'jev2_gliner_scope') === '0') sc.open = false; sc.addEventListener('toggle', () => store.set('localStorage', 'jev2_gliner_scope', sc.open ? '1' : '0')); } }
     { const kt = Number(store.get('localStorage', KEY_STORE)); S.keyThreshold = isFinite(kt) && kt >= 0.05 && kt <= 0.99 && store.get('localStorage', KEY_STORE) !== null ? kt : KEY_DEFAULT; }
     $('def-tpl-file').addEventListener('change', (e) => { importDefTemplates(e.target.files[0]); e.target.value = ''; });
     $('help-body').innerHTML = helpHtml();

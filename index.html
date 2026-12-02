@@ -70,7 +70,7 @@
         <fieldset class="jx-tpl" aria-describedby="tpl-help">
           <legend class="jx-tpl-legend">Plantilla <span class="jx-tpl-legend-sub">· ¿de dónde parte el esquema?</span></legend>
           <div class="jx-seg" role="radiogroup" aria-label="Origen de la plantilla">
-            <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="library" checked><span><strong>Incluida o guardada</strong><small>Elegir de la lista</small></span></label>
+            <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="library" checked><span><strong>Elegir de la lista</strong><small>Ejemplos o mis plantillas</small></span></label>
             <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="blank"><span><strong>Nueva en blanco</strong><small>Empezar desde cero</small></span></label>
             <label class="jx-seg-opt"><input type="radio" name="tpl-origin" value="file"><span><strong>Desde mi equipo</strong><small>Abrir un archivo .json</small></span></label>
           </div>
@@ -81,7 +81,7 @@
               <select id="preset-select" class="border border-swiss-border px-2 py-1 bg-white"></select>
               <button data-act="load-preset" class="jx-btn-primary">Cargar</button>
             </div>
-            <p class="jx-tpl-note">Sustituye las preguntas actuales por las de la plantilla elegida. Las incluidas vienen con la aplicación; las de «Mis plantillas» están guardadas en este navegador. <button id="def-tpl-delete" data-act="def-tpl-delete" class="jx-link-danger">Eliminar la seleccionada</button></p>
+            <p class="jx-tpl-note">Las <strong>de ejemplo</strong> vienen con la aplicación; <strong>mis plantillas</strong> son las que usted ha guardado. «Cargar» sustituye las preguntas actuales. <button id="def-tpl-delete" data-act="def-tpl-delete" class="jx-link-danger">Eliminar esta plantilla</button></p>
           </div>
 
           <div id="tpl-pane-blank" class="jx-tpl-pane hidden" data-origin="blank">
@@ -100,14 +100,15 @@
           </div>
 
           <details class="jx-tpl-save">
-            <summary>Guardar el esquema actual como plantilla</summary>
+            <summary>Guardar como plantilla propia</summary>
+            <p class="jx-tpl-note">Úselo cuando haya creado o modificado preguntas y quiera recuperarlas otro día desde «Mis plantillas».</p>
             <div class="jx-tpl-row mt-2">
               <label for="def-tpl-name" class="font-bold">Nombre:</label>
               <input id="def-tpl-name" maxlength="60" placeholder="p. ej. Opiniones sobre IA" class="border border-swiss-border px-2 py-1">
               <button data-act="def-tpl-save" class="jx-btn">Guardar en este navegador</button>
               <button data-act="def-tpl-export" class="jx-btn">Exportar mis plantillas (.json)</button>
             </div>
-            <p class="jx-tpl-note">«Guardar» la añade a «Mis plantillas» (con el texto de ejemplo actual). «Exportar» descarga un archivo para conservarlo, compartirlo o abrirlo en otro equipo con «Desde mi equipo».</p>
+            <p class="jx-tpl-note">«Exportar» descarga un archivo para compartirlo o abrirlo en otro equipo con «Desde mi equipo».</p>
           </details>
           <p id="tpl-help" class="sr-only">Elija el origen de la plantilla y use el botón de ese apartado.</p>
         </fieldset>
@@ -199,20 +200,15 @@
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="metrics"></div>
       <div id="noul-review" class="hidden border-l-4 border-yellow-500 bg-yellow-50 p-3 text-xs font-mono"></div>
       <section id="key-bar" class="jx-keybar" aria-labelledby="key-bar-title">
-        <div class="jx-keybar-top">
-          <h3 id="key-bar-title"><span class="jx-key-tag" aria-hidden="true">▲ CLAVE</span> Respuestas clave</h3>
-          <div class="jx-keybar-ctrl">
-            <label for="key-threshold" class="font-bold">Umbral crítico</label>
-            <input type="number" id="key-threshold" min="0.05" max="0.99" step="0.05" value="0.60" aria-describedby="key-bar-help">
-            <button type="button" data-act="key-reset" class="jx-btn">Restablecer (0,60)</button>
-          </div>
-        </div>
-        <p id="key-bar-help" class="jx-keybar-help">En «Detalle» se resaltan en fluorescente, y con la marca «▲ CLAVE» para no depender del color, las probabilidades <strong>iguales o superiores</strong> al umbral: la de cada opción en Choice, la de cada nivel en Score y la probabilidad <em>p</em> de «sí» en Noul. La marca también aparece en el resumen de la fila. Indica dónde concentra el modelo su respuesta, no que sea correcta. Con 0,60 una opción reúne al menos tres quintas partes de la probabilidad; súbalo (p. ej. 0,80) para ver solo los casos más nítidos.</p>
-        <div class="jx-keybar-bottom">
-          <span id="key-count" role="status">Sin resultados todavía</span>
-          <label><input type="checkbox" id="key-only"> Mostrar solo registros con respuestas clave</label>
-          <label><input type="checkbox" id="key-open"> Abrir su detalle automáticamente</label>
-        </div>
+        <h3 id="key-bar-title" class="jx-keybar-title"><span class="jx-key-swatch" aria-hidden="true"></span>Respuestas clave</h3>
+        <label class="jx-keybar-field" for="key-threshold">probabilidad ≥ <input type="number" id="key-threshold" min="0.05" max="0.99" step="0.05" value="0.60" aria-describedby="key-bar-help"></label>
+        <span id="key-count" class="jx-keybar-count" role="status"></span>
+        <label class="jx-keybar-check"><input type="checkbox" id="key-only"> solo estas filas</label>
+        <label class="jx-keybar-check"><input type="checkbox" id="key-open"> abrir su detalle</label>
+        <details class="jx-keybar-info">
+          <summary>¿Qué es?</summary>
+          <p id="key-bar-help">En «Detalle» se resaltan las probabilidades iguales o superiores al umbral (0,60 por defecto): indican dónde concentra el modelo su respuesta, no que sea correcta. <button type="button" data-act="key-reset" class="jx-link">Restablecer 0,60</button></p>
+        </details>
       </section>
       <div class="bg-white border border-swiss-border overflow-hidden">
         <div class="p-4 border-b border-swiss-border flex flex-wrap justify-between items-center gap-3">
@@ -241,7 +237,7 @@
 
     <!-- ===== VISTA 3: ENTIDADES ===== -->
     <div id="view-entities" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <details id="gliner-scope" class="jx-scope" style="grid-column:1/-1" open>
+      <details id="gliner-scope" class="jx-scope" style="grid-column:1/-1">
         <summary>Qué puede y qué no puede hacer GLiNER <span class="jx-tpl-legend-sub">· léalo antes de definir etiquetas</span></summary>
         <div class="jx-scope-body">
           <p class="jx-scope-lead">GLiNER es un modelo de <strong>extracción</strong>: busca en el texto fragmentos literales que encajen con las etiquetas que usted describe. No es un modelo generativo ni conversacional; no escribe, no deduce y no razona.</p>

@@ -279,10 +279,10 @@ CONFIGURACIÓN AVANZADA
   «Importar» lo carga (las entradas inválidas se descartan y se avisa).
 
   Plantillas de preguntas (pestaña Definición): el bloque «Plantilla» ofrece
-  tres orígenes: «Incluida o guardada» (elija en la lista y pulse «Cargar»),
+  tres orígenes: «Elegir de la lista» (plantillas de ejemplo o las suyas),
   «Nueva en blanco» (vacía el esquema) y «Desde mi equipo» (abre un .json
   exportado; se añade a «Mis plantillas» y se carga). Para guardar la suya,
-  despliegue «Guardar el esquema actual como plantilla», escriba un nombre y
+  despliegue «Guardar como plantilla propia», escriba un nombre y
   pulse «Guardar en este navegador». Aparece en «Mis plantillas» de la lista;
   para recuperarla, selecciónela y pulse «Cargar». Se guardan el esquema completo y, como ejemplos, el texto
   individual o hasta 20 registros del lote (cada uno de 5000 caracteres como
@@ -341,9 +341,10 @@ CONFIGURACIÓN AVANZADA
       El registro técnico del servicio está en gliner_service.log.
   "Puerto ocupado por otro programa" (antes: "No encontrado. El servidor de
   la aplicación respondió, pero no pudo verificar el motor")
-      Otro programa responde en el puerto de GLiNER (8765): otra copia de la
-      consola u otra aplicación con GLiNER. Ciérrelo y vuelva a abrir INICIAR;
-      la aplicación busca ahora un puerto libre y lo indica en su ventana.
+      Lo causaba el asistente de carpeta de LLM/Ollama Studio, que usa los
+      puertos 8765-8775. GLiNER usa ahora el 8790 (JEV_GLINER_PORT para
+      cambiarlo) con uso exclusivo; si está ocupado, elige otro libre y, si se
+      lo quitan tras arrancar, relanza el servicio. Pulse «Reintentar».
   "El servicio GLiNER se cerró al arrancar" / "instalado, pero no carga"
       Ejecute de nuevo INSTALAR_GLINER y vuelva a iniciar. El aviso incluye
       "Detalles técnicos" con las últimas líneas de gliner_service.log.
