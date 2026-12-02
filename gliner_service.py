@@ -176,8 +176,20 @@ def health() -> dict:
         "models": {k: {"model": resolve_model(k), "model_is_local": model_is_local(resolve_model(k)),
                        "loaded": k in _models, "load_error": _load_errors.get(k)} for k in MODEL_KEYS},
         "python": sys.version.split()[0],
+        "python_executable": sys.executable,
+        "gliner2_version": gliner_version(),
+        "port": PORT,
+        "pid": os.getpid(),
         "default_threshold": default_threshold(),
     }
+
+
+def gliner_version() -> str | None:
+    try:
+        from importlib.metadata import version
+        return version("gliner2")
+    except Exception:  # noqa: BLE001 — paquete ausente o metadatos ilegibles
+        return None
 
 
 def validate_request(payload) -> tuple[str, dict[str, str], float]:
@@ -261,6 +273,13 @@ def run_extraction(extractor, text: str, labels: dict[str, str], threshold: floa
                 found[(label, start, end)] = {"label": label, "text": literal, "start": start, "end": end,
                                               "confidence": conf, "source": "gliner2-local"}
     return sorted(found.values(), key=lambda e: (e["start"], e["end"], e["label"])), dropped
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # En Windows SO_REUSEADDR deja que dos procesos compartan el puerto y las peticiones llegan al antiguo:
+    # se desactiva para que un puerto ocupado se detecte como error en lugar de quedar enmascarado.
+    allow_reuse_address = os.name != "nt"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -398,11 +417,11 @@ def main(argv: list[str]) -> int:
             _load_error = f'{type(exc).__name__}: {exc}'[:400]
             print('GLiNER2: error al inicializar dependencias:', _load_error, flush=True)
     try:
-        server = ThreadingHTTPServer((HOST, PORT), Handler)
+        server = Server((HOST, PORT), Handler)
     except OSError as exc:
-        print(f"No se pudo abrir {HOST}:{PORT} ({exc}). ¿Ya está en marcha? Cambie el puerto con JEV_GLINER_PORT.")
+        print(f"No se pudo abrir {HOST}:{PORT} ({exc}). Otro programa usa ese puerto (¿otra copia del servicio u otra aplicación?). "
+              "Ciérrelo o cambie el puerto con JEV_GLINER_PORT.", flush=True)
         return 1
-    server.daemon_threads = True
     if "--watch-parent" in argv:
         def _watch() -> None:
             try:

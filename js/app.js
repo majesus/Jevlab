@@ -104,8 +104,14 @@
     controller: null,
     runInfo: null,
     noulNo: 0.2,
-    noulYes: 0.8
+    noulYes: 0.8,
+    keyThreshold: 0.6,
+    keyOnly: false,
+    keyOpen: false
   };
+  /* Umbral crítico de «respuesta clave»: probabilidad (0–1) a partir de la cual una respuesta se resalta en el detalle. */
+  const KEY_DEFAULT = 0.6;
+  const KEY_STORE = 'jev2_key_threshold';
   let uidSeq = 0;
   const actions = {};
   const tabHooks = {};
@@ -492,6 +498,18 @@
 
   function noulDecisionOf(p) { return F.noulDecision(p, S.noulNo, S.noulYes); }
 
+  /* ── Respuestas clave: probabilidades ≥ umbral crítico (S.keyThreshold). Se marcan con color y con texto («▲ CLAVE»). ── */
+  const isKey = (v) => typeof v === 'number' && isFinite(v) && v >= S.keyThreshold;
+  const KEY_TAG = '<span class="jx-key-tag" title="Respuesta clave: probabilidad igual o superior al umbral crítico">▲ CLAVE</span>';
+  function keyValues(q, a) {
+    if (!a) return [];
+    if (q.type === 'choice') return a.probabilities ? Object.keys(a.probabilities).map((k) => Number(a.probabilities[k])) : [Number(a.confidence)];
+    if (q.type === 'score') return scoreProbArray(a, q.criteria.length);
+    return [Number(a.noul)];
+  }
+  function answerIsKey(q, a) { return keyValues(q, a).some(isKey); }
+  function recordKeyCount(r, wire) { return r.ok && r.answers ? Object.keys(wire).filter((id) => answerIsKey(wire[id], r.answers[id])).length : 0; }
+
   function resultChips(r, wire) {
     return Object.keys(wire).map((id) => {
       const q = wire[id]; const a = r.answers ? r.answers[id] : undefined; const ck = r.checks ? r.checks[id] : null;
@@ -502,7 +520,8 @@
         else if (q.type === 'score') { const n = q.criteria.length; const s = Number(a.score); main = '<span class="font-bold">' + fmt(s, 2) + '</span> <span class="text-swiss-grayDark">/ ' + (n - 1) + ' · nivel ' + F.nearestLevel(s, n) + ' · norm. ' + fmt(F.normalizedScore(s, n), 2) + ' · conf. ' + fmt(Number(a.confidence), 2) + '</span>'; }
         else { const v = Number(a.noul); const d = DECISION[noulDecisionOf(v)]; main = '<span class="font-bold">' + fmt(v, 3) + '</span> <span class="px-1.5 border ' + d[1] + '">' + d[0] + '</span>'; }
       }
-      return '<div class="py-0.5"><span class="font-mono text-[11px] bg-swiss-grayBg border border-swiss-border px-1 mr-1.5">' + esc(id) + '</span>' + main + warn + '</div>';
+      const key = a && answerIsKey(q, a) ? ' ' + KEY_TAG : '';
+      return '<div class="py-0.5"><span class="font-mono text-[11px] bg-swiss-grayBg border border-swiss-border px-1 mr-1.5">' + esc(id) + '</span>' + main + key + warn + '</div>';
     }).join('');
   }
 
@@ -513,13 +532,15 @@
       h += '<div class="mt-3"><div class="font-mono text-[11px] font-bold uppercase">' + esc(id) + ' · ' + q.type + '</div>';
       if (q.type === 'choice' && a.probabilities) {
         Object.keys(a.probabilities).sort((x, y) => a.probabilities[y] - a.probabilities[x]).forEach((k) => {
-          h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5"><span class="col-span-3 font-mono truncate' + (k === a.choice ? ' font-bold' : '') + '" title="' + esc(k) + '">' + esc(k) + '</span><div class="col-span-7">' + bar(a.probabilities[k], k === a.choice ? 'bg-swiss-red' : 'bg-swiss-grayMid') + '</div><span class="col-span-2 font-mono text-right">' + fmt(a.probabilities[k], 3) + '</span></div>';
+          const kk = isKey(Number(a.probabilities[k]));
+          h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-3 font-mono truncate' + (k === a.choice ? ' font-bold' : '') + '" title="' + esc(k) + '">' + esc(k) + '</span><div class="col-span-6">' + bar(a.probabilities[k], k === a.choice ? 'bg-swiss-red' : 'bg-swiss-grayMid') + '</div><span class="col-span-3 font-mono text-right">' + (kk ? KEY_TAG + ' ' : '') + fmt(a.probabilities[k], 3) + '</span></div>';
         });
       } else if (q.type === 'score') {
         const p = scoreProbArray(a, q.criteria.length);
-        p.forEach((v, i) => { h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5"><span class="col-span-1 font-mono">' + i + '</span><span class="col-span-4 truncate" title="' + esc(q.criteria[i]) + '">' + esc(clip(q.criteria[i], 48)) + '</span><div class="col-span-5">' + bar(isFinite(v) ? v : 0, 'bg-swiss-red') + '</div><span class="col-span-2 font-mono text-right">' + fmt(v, 3) + '</span></div>'; });
+        p.forEach((v, i) => { const kk = isKey(v); h += '<div class="grid grid-cols-12 gap-2 items-center py-0.5' + (kk ? ' jx-key-row' : '') + '"><span class="col-span-1 font-mono">' + i + '</span><span class="col-span-4 truncate" title="' + esc(q.criteria[i]) + '">' + esc(clip(q.criteria[i], 48)) + '</span><div class="col-span-4">' + bar(isFinite(v) ? v : 0, 'bg-swiss-red') + '</div><span class="col-span-3 font-mono text-right">' + (kk ? KEY_TAG + ' ' : '') + fmt(v, 3) + '</span></div>'; });
       } else if (q.type === 'noul') {
-        h += '<div class="font-mono">noul = ' + fmt(Number(a.noul), 4) + ' · confianza derivada |2p−1| = ' + fmt(F.noulConfidence(Number(a.noul)), 3) + '</div>';
+        const kk = isKey(Number(a.noul));
+        h += '<div class="font-mono py-0.5' + (kk ? ' jx-key-row' : '') + '">' + (kk ? KEY_TAG + ' ' : '') + 'noul = ' + fmt(Number(a.noul), 4) + ' · confianza derivada |2p−1| = ' + fmt(F.noulConfidence(Number(a.noul)), 3) + '</div>';
       }
       const ck = r.checks && r.checks[id];
       h += ck ? '<div class="mt-1 font-mono ' + (ck.ok ? 'text-green-800' : 'text-swiss-red') + '">' + (ck.ok ? '✓ coherente con las fórmulas de la documentación' : '⚠ ' + esc(ck.issues.join(' · '))) + '</div>' : '';
@@ -576,17 +597,32 @@
       if (warn) info.push(warn + ' con discrepancias de fórmula');
     }
     const needle = S.filter.trim().toLowerCase();
-    const filtered = R.filter((r) => resultMatches(r, needle));
-    $('table-info').textContent = info.join(' · ') + (needle ? ' · ' + filtered.length + ' coincidencias' : '');
+    const keyRecs = R.filter((r) => recordKeyCount(r, wire) > 0).length;
+    const filtered = R.filter((r) => resultMatches(r, needle) && (!S.keyOnly || recordKeyCount(r, wire) > 0));
+    paintKeyBar(keyRecs, R.length);
+    $('table-info').textContent = info.join(' · ') + (needle || S.keyOnly ? ' · ' + filtered.length + ' coincidencias' : '');
     const rows = filtered.slice(0, S.shown).map((r) => {
       const ver = !r.ok ? '<span class="text-swiss-red font-bold">ERROR</span>' : (Object.keys(r.checks || {}).every((k) => r.checks[k].ok) ? '<span class="text-green-800 font-bold">✓ coherente</span>' : '<span class="text-swiss-red font-bold">⚠ discrepancia</span>');
       return '<tr class="align-top"><td class="p-3 text-center font-mono text-swiss-grayDark">' + r.n + '</td>' +
         '<td class="p-3"><div class="whitespace-pre-wrap break-words" title="' + esc(clip(r.label, 600)) + '">' + esc(clip(r.label, 220)) + '</div><button data-act="to-entities" data-n="' + r.n + '" class="mt-1.5 text-[11px] font-mono underline hover:text-swiss-red">→ extraer entidades de este texto</button></td>' +
-        '<td class="p-3">' + (r.ok ? resultChips(r, wire) + '<details class="mt-1.5"><summary class="cursor-pointer font-mono underline text-[11px]">Detalle</summary>' + resultDetail(r, wire) + '</details>' : '<div class="text-swiss-red font-mono break-words">' + esc(r.error) + '</div>') + '</td>' +
+        '<td class="p-3">' + (r.ok ? resultChips(r, wire) + '<details class="mt-1.5"' + (S.keyOpen && recordKeyCount(r, wire) ? ' open' : '') + '><summary class="cursor-pointer font-mono underline text-[11px]">Detalle</summary>' + resultDetail(r, wire) + '</details>' : '<div class="text-swiss-red font-mono break-words">' + esc(r.error) + '</div>') + '</td>' +
         '<td class="p-3 text-right font-mono text-[11px]">' + ver + (r.cached ? '<div class="mt-1 text-swiss-grayDark">caché · sin nueva consulta</div>' : '') + (r.attempts > 1 ? '<div class="text-swiss-grayDark">' + r.attempts + ' intentos</div>' : '') + '</td></tr>';
     }).join('');
     const more = filtered.length > S.shown ? '<tr><td colspan="4" class="p-3 text-center"><button data-act="more-rows" class="px-3 py-1 border border-swiss-black text-xs font-mono hover:bg-swiss-black hover:text-white">Mostrar más (' + (filtered.length - S.shown) + ' restantes)</button></td></tr>' : '';
-    $('results-body').innerHTML = rows + more || '<tr><td colspan="4" class="p-8 text-center text-swiss-grayDark font-mono text-xs">' + (R.length ? 'Ningún resultado coincide con la búsqueda.' : 'Sin ejecuciones. Defina el esquema y pulse «Ejecutar clasificación».') + '</td></tr>';
+    $('results-body').innerHTML = rows + more || '<tr><td colspan="4" class="p-8 text-center text-swiss-grayDark font-mono text-xs">' + (R.length ? (S.keyOnly ? 'Ningún registro tiene respuestas por encima del umbral crítico (' + fmt(S.keyThreshold, 2) + ').' : 'Ningún resultado coincide con la búsqueda.') : 'Sin ejecuciones. Defina el esquema y pulse «Ejecutar clasificación».') + '</td></tr>';
+  }
+
+  function paintKeyBar(keyRecs, total) {
+    const el = $('key-threshold'); if (el && document.activeElement !== el) el.value = S.keyThreshold.toFixed(2);
+    const out = $('key-count');
+    if (out) out.textContent = total ? keyRecs + ' de ' + total + ' registros con al menos una respuesta clave' : 'Sin resultados todavía';
+    const only = $('key-only'); if (only) only.checked = !!S.keyOnly;
+    const open = $('key-open'); if (open) open.checked = !!S.keyOpen;
+  }
+  function setKeyThreshold(v) {
+    const n = Number(v);
+    if (!isFinite(n) || n < 0.05 || n > 0.99) { toast('Umbral crítico inválido: use un valor entre 0,05 y 0,99.'); paintKeyBar(0, 0); renderResults(); return; }
+    S.keyThreshold = Math.round(n * 100) / 100; store.set('localStorage', KEY_STORE, String(S.keyThreshold)); renderResults();
   }
 
   /* ───────────────────────── exportación ───────────────────────── */
@@ -739,7 +775,14 @@
   function defSlug(name) { return 'user_' + (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'plantilla'); }
   function paintDefTplButtons() {
     const b = $('def-tpl-delete'); if (!b) return;
-    b.disabled = !defCustom[$('preset-select').value]; b.classList.toggle('opacity-40', b.disabled);
+    const own = !!defCustom[$('preset-select').value];
+    b.disabled = !own; b.hidden = !own;
+  }
+  /* Origen de la plantilla (incluida o guardada / nueva en blanco / desde mi equipo): muestra solo el panel correspondiente. */
+  function paintTplOrigin(origin) {
+    const o = ['library', 'blank', 'file'].includes(origin) ? origin : 'library';
+    document.querySelectorAll('input[name=tpl-origin]').forEach((r) => { r.checked = r.value === o; });
+    ['library', 'blank', 'file'].forEach((k) => { const pane = $('tpl-pane-' + k); if (pane) pane.classList.toggle('hidden', k !== o); });
   }
   function fillDefSelect(selected) {
     const opt = (k, p) => '<option value="' + esc(k) + '">' + esc(p.label) + '</option>';
@@ -794,20 +837,22 @@
       const src = data && data.plantillas && typeof data.plantillas === 'object' ? data.plantillas : null;
       if (!src) { toast('Formato no reconocido: falta el objeto «plantillas».'); return; }
       if (Object.keys(src).length && Object.keys(src).every((k) => src[k] && typeof src[k] === 'object' && src[k].labels && !src[k].questions)) { toast('Este archivo contiene plantillas de etiquetas (pestaña «Entidades»); impórtelo allí.'); return; }
-      let ok = 0, bad = 0;
-      Object.keys(src).forEach((k) => { const t = validDefTemplate(src[k]); if (!t) { bad++; return; } defCustom[/^user_[a-z0-9_]{1,50}$/.test(k) ? k : defSlug(t.label)] = t; ok++; });
-      persistDefCustom(); fillDefSelect($('preset-select').value);
-      toast(ok + ' plantilla(s) importada(s)' + (bad ? '; ' + bad + ' descartada(s) por no ser válidas' : ''));
+      let ok = 0, bad = 0, first = null;
+      Object.keys(src).forEach((k) => { const t = validDefTemplate(src[k]); if (!t) { bad++; return; } const id = /^user_[a-z0-9_]{1,50}$/.test(k) ? k : defSlug(t.label); defCustom[id] = t; if (!first) first = id; ok++; });
+      if (!ok) { toast('El archivo no contiene plantillas válidas' + (bad ? ' (' + bad + ' descartada(s))' : '') + '.'); return; }
+      persistDefCustom(); fillDefSelect(first);
+      loadPreset(first, true); paintTplOrigin('library');
+      toast('Plantilla «' + defCustom[first].label + '» cargada desde su equipo' + (ok > 1 ? ' · ' + ok + ' añadidas a «Mis plantillas»' : ' y añadida a «Mis plantillas»') + (bad ? '; ' + bad + ' descartada(s) por no ser válidas' : ''));
     };
     fr.readAsArrayBuffer(file);
   }
 
-  function loadPreset(key) {
+  function loadPreset(key, quiet) {
     const p = getPreset(key); if (!p) return;
     S.presetKey = key; S.questions = questionsFromPreset(p.questions); S.sampleIdx = 0;
     S.single = p.samples.length ? p.samples[0].text : ''; $('single-text').value = S.single;
     $('preset-select').value = key; paintDefTplButtons();
-    renderQuestions(); refreshDerived(); toast('Plantilla «' + p.label + '» cargada');
+    renderQuestions(); refreshDerived(); if (!quiet) toast('Plantilla «' + p.label + '» cargada');
   }
 
   function loadSamplesAsBatch() {
@@ -884,7 +929,7 @@
       case 'def-tpl-export': exportDefTemplates(); break;
       case 'def-tpl-import': $('def-tpl-file').click(); break;
       case 'load-preset': loadPreset($('preset-select').value); break;
-      case 'def-new': S.questions = []; $('def-tpl-name').value = ''; renderQuestions(); refreshDerived(); toast('Esquema vacío: añada sus preguntas con «+ Choice», «+ Score» o «+ Noul» y guárdelas con «Mi plantilla»'); break;
+      case 'def-new': S.questions = []; $('def-tpl-name').value = ''; renderQuestions(); refreshDerived(); toast('Esquema vacío: añada sus preguntas con «+ Choice», «+ Score» o «+ Noul» y guárdelas con «Guardar el esquema actual como plantilla»'); break;
       case 'load-samples': loadSamplesAsBatch(); break;
       case 'next-sample': nextSample(); break;
       case 'add-question': { const nq = newQuestion(el.dataset.primitive, uniqueName(el.dataset.primitive === 'choice' ? 'clasificacion' : el.dataset.primitive === 'score' ? 'puntuacion' : 'criterio')); S.questions.push(nq); renderQuestions(); refreshDerived(); break; }
@@ -896,6 +941,7 @@
       case 'export-csv': exportCsv(); break;
       case 'export-json': exportJson(); break;
       case 'more-rows': S.shown += LIMITS.page; renderResults(); break;
+      case 'key-reset': setKeyThreshold(KEY_DEFAULT); toast('Umbral crítico restablecido a ' + KEY_DEFAULT.toFixed(2)); break;
       case 'copy': copyText($(el.dataset.target).textContent); break;
       default: break;
     }
@@ -911,6 +957,10 @@
 
     loadDefCustom(); fillDefSelect(S.presetKey);
     $('preset-select').addEventListener('change', paintDefTplButtons);
+    document.querySelectorAll('input[name=tpl-origin]').forEach((r) => r.addEventListener('change', () => { if (r.checked) paintTplOrigin(r.value); }));
+    paintTplOrigin('library');
+    { const sc = $('gliner-scope'); if (sc) { if (store.get('localStorage', 'jev2_gliner_scope') === '0') sc.open = false; sc.addEventListener('toggle', () => store.set('localStorage', 'jev2_gliner_scope', sc.open ? '1' : '0')); } }
+    { const kt = Number(store.get('localStorage', KEY_STORE)); S.keyThreshold = isFinite(kt) && kt >= 0.05 && kt <= 0.99 && store.get('localStorage', KEY_STORE) !== null ? kt : KEY_DEFAULT; }
     $('def-tpl-file').addEventListener('change', (e) => { importDefTemplates(e.target.files[0]); e.target.value = ''; });
     $('help-body').innerHTML = helpHtml();
 
@@ -932,6 +982,9 @@
       if (isFinite(lo) && isFinite(hi) && lo >= 0 && hi <= 1 && lo < hi) { S.noulNo = lo; S.noulYes = hi; } else toast('Umbrales inválidos: se requiere 0 ≤ NO < SÍ ≤ 1.');
       renderResults();
     });
+    $('key-threshold').addEventListener('change', (e) => setKeyThreshold(e.target.value));
+    $('key-only').addEventListener('change', (e) => { S.keyOnly = e.target.checked; S.shown = LIMITS.page; renderResults(); });
+    $('key-open').addEventListener('change', (e) => { S.keyOpen = e.target.checked; renderResults(); });
     window.addEventListener('beforeunload', (e) => { if (S.running) { e.preventDefault(); e.returnValue = ''; } });
 
     paintMode(); paintInputMode(); loadPreset(S.presetKey); switchTab('workspace');

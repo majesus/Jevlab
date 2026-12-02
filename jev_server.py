@@ -316,7 +316,7 @@ def call_upstream(url, payload, api_key):
                 pass
 
 
-def gliner_port():
+def configured_gliner_port():
     try:
         port = int(os.environ.get('JEV_GLINER_PORT') or 8765)
     except ValueError:
@@ -324,6 +324,69 @@ def gliner_port():
     if port < 1024 or port > 65535:
         raise ApiError(500, 'JEV_GLINER_PORT debe estar entre 1024 y 65535.')
     return port
+
+
+# Puerto efectivo del servicio GLiNER. Si el configurado (8765) lo ocupa otro programa, start_gliner() elige uno libre.
+_gliner_port_override = None
+# Diagnóstico del arranque de GLiNER, para que /api/gliner?health=1 pueda explicar la causa real en lugar de un error genérico.
+_gliner_diag = {}
+
+
+def gliner_port():
+    return _gliner_port_override or configured_gliner_port()
+
+
+def probe_gliner_port(port, timeout=1.0):
+    """Identifica qué escucha en 127.0.0.1:port.
+    Devuelve ('free', None) si nadie escucha, ('jev', datos) si es el servicio GLiNER de esta aplicación,
+    o ('foreign', descripción) si responde otro programa (p. ej. el servicio de otra aplicación en el mismo puerto)."""
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
+    try:
+        conn.request('GET', '/health', headers={'Accept': 'application/json'})
+        resp = conn.getresponse()
+        body = resp.read(65536)
+        try:
+            data = json.loads(body.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            data = None
+        if resp.status == 200 and isinstance(data, dict) and data.get('service') == 'jev-gliner':
+            return 'jev', data
+        server = (resp.getheader('Server') or '').strip()[:80]
+        detail = 'HTTP %d en /health%s' % (resp.status, (' · servidor «%s»' % server) if server else '')
+        if isinstance(data, dict) and isinstance(data.get('error'), str):
+            detail += ' · respuesta «%s»' % data['error'][:120]
+        return 'foreign', detail
+    except ConnectionRefusedError:
+        return 'free', None
+    except (OSError, http.client.HTTPException) as exc:
+        return 'foreign', 'el puerto está ocupado pero no responde como un servicio web (%s)' % exc.__class__.__name__
+    finally:
+        conn.close()
+
+
+def _log_tail(max_lines=12, max_chars=1500):
+    """Últimas líneas de gliner_service.log (no contiene textos de usuario: el servicio no registra cuerpos)."""
+    try:
+        with open(os.path.join(ROOT, 'gliner_service.log'), 'rb') as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 8192))
+            lines = fh.read().decode('utf-8', 'replace').splitlines()
+        return '\n'.join(lines[-max_lines:])[-max_chars:]
+    except OSError:
+        return ''
+
+
+def gliner_diagnosis():
+    """Causa probable cuando el servicio GLiNER no responde correctamente (para mensajes accionables)."""
+    diag = dict(_gliner_diag)
+    proc = _gliner_proc
+    if proc is not None and proc.poll() is not None:
+        diag.update({'diagnosis': 'service_exited', 'exit_code': proc.returncode, 'log_tail': _log_tail()})
+    elif proc is not None and 'diagnosis' not in diag:
+        diag['diagnosis'] = 'starting'
+    diag['port'] = gliner_port()
+    return diag
 
 
 def call_service(method, path, payload, timeout):
@@ -340,9 +403,10 @@ def call_service(method, path, payload, timeout):
         resp = conn.getresponse()
         return resp.status, resp.read(MAX_RESPONSE_BYTES)
     except ConnectionRefusedError:
-        raise ApiError(503, 'El servicio GLiNER no está en marcha.',
-                       extra={'hint': 'Cierre y vuelva a abrir INICIAR (arranca el servicio si GLiNER está instalado); si no lo está, ejecute INSTALAR_GLINER.',
-                              'service_down': True})
+        extra = {'hint': 'Cierre y vuelva a abrir INICIAR (arranca el servicio si GLiNER está instalado); si no lo está, ejecute INSTALAR_GLINER.',
+                 'service_down': True}
+        extra.update(gliner_diagnosis())
+        raise ApiError(503, 'El servicio GLiNER no está en marcha.', extra=extra)
     except socket.timeout:
         raise ApiError(504, 'El servicio GLiNER tardó demasiado (la primera carga del modelo puede superar 1–2 minutos). Reintente.')
     except (OSError, http.client.HTTPException) as exc:
@@ -536,10 +600,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, 'Use ?health=1 o POST.')
             code, body = call_service('GET', '/health', None, 4)
             try:
-                json.loads(body.decode('utf-8'))
+                data = json.loads(body.decode('utf-8'))
             except (UnicodeDecodeError, ValueError):
-                raise ApiError(502, 'Respuesta no válida del servicio GLiNER.')
-            return self._raw_json(200 if code == 200 else 502, body)
+                data = None
+            if code == 200 and isinstance(data, dict) and data.get('service') == 'jev-gliner':
+                return self._raw_json(200, body)
+            # Responde un programa que no es el servicio GLiNER de esta aplicación (típicamente, otra aplicación en el mismo puerto).
+            detail = 'HTTP %d en /health' % code
+            if isinstance(data, dict) and isinstance(data.get('error'), str):
+                detail += ' · respuesta «%s»' % data['error'][:120]
+            extra = gliner_diagnosis()
+            extra.update({'diagnosis': 'foreign_service', 'detail': detail})
+            raise ApiError(502, 'En el puerto %d responde otro programa, no el servicio GLiNER de esta aplicación.' % gliner_port(), extra=extra)
         self._require_json_post()
         rate_limit('gliner', self.client_address[0], 120)
         raw = self._read_body(GL_MAX_BODY)
@@ -600,14 +672,30 @@ _gliner_proc = None
 
 
 def gliner_healthy():
+    """True solo si en el puerto efectivo responde el servicio GLiNER de esta aplicación (no basta un HTTP 200 cualquiera)."""
     try:
-        conn = http.client.HTTPConnection('127.0.0.1', gliner_port(), timeout=1)
-        conn.request('GET', '/health')
-        ok = conn.getresponse().status == 200
-        conn.close()
-        return ok
+        return probe_gliner_port(gliner_port())[0] == 'jev'
     except Exception:
         return False
+
+
+def choose_gliner_port():
+    """Devuelve (puerto, aviso). Si el puerto configurado lo ocupa otro programa, busca uno libre en los 20 siguientes."""
+    global _gliner_port_override
+    base = configured_gliner_port()
+    state, info = probe_gliner_port(base)
+    if state != 'foreign':
+        return base, None
+    _gliner_diag.update({'port_conflict': base, 'conflict_detail': info})
+    for candidate in range(base + 1, min(base + 21, 65536)):
+        st, _ = probe_gliner_port(candidate, timeout=0.5)
+        if st in ('free', 'jev'):
+            _gliner_port_override = candidate
+            _gliner_diag['port_moved_to'] = candidate
+            return candidate, ('El puerto %d está ocupado por otro programa (%s); el servicio GLiNER usará el %d.' % (base, info, candidate))
+    _gliner_diag['diagnosis'] = 'port_busy'
+    return base, ('El puerto %d está ocupado por otro programa (%s) y no hay puertos libres cerca. '
+                  'Cierre ese programa o defina JEV_GLINER_PORT con otro número.' % (base, info))
 
 
 def find_gliner_python():
@@ -645,22 +733,32 @@ def start_gliner():
     global _gliner_proc
     if os.environ.get('JEV_GLINER_AUTOSTART', '1') == '0':
         return 'Servicio GLiNER: arranque automático desactivado (JEV_GLINER_AUTOSTART=0).'
+    port, notice = choose_gliner_port()
+    prefix = (notice + '\n') if notice else ''
+    if _gliner_diag.get('diagnosis') == 'port_busy':
+        return prefix.rstrip()
     if gliner_healthy():
-        return 'Servicio GLiNER: ya estaba en marcha.'
+        return prefix + 'Servicio GLiNER: ya estaba en marcha (puerto %d).' % port
     py = find_gliner_python()
     if not py:
-        return 'GLiNER no está instalado: la pestaña Entidades usará la simulación. (Opcional: INSTALAR_GLINER)'
+        _gliner_diag['diagnosis'] = 'not_installed'
+        return prefix + 'GLiNER no está instalado: la pestaña Entidades usará la simulación. (Opcional: INSTALAR_GLINER)'
     probe = subprocess.run([py, '-c', "import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('gliner2') else 1)"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if probe.returncode != 0:
-        return 'GLiNER no está instalado en ese entorno: la pestaña Entidades usará la simulación. (Opcional: INSTALAR_GLINER)'
+        _gliner_diag.update({'diagnosis': 'not_installed', 'python': py})
+        return prefix + 'GLiNER no está instalado en ese entorno: la pestaña Entidades usará la simulación. (Opcional: INSTALAR_GLINER)'
     log = open(os.path.join(ROOT, 'gliner_service.log'), 'ab')
+    log.write(('\n==== %s · INICIAR arranca el servicio GLiNER en el puerto %d con %s ====\n'
+               % (time.strftime('%Y-%m-%d %H:%M:%S'), port, py)).encode('utf-8'))
+    log.flush()
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
+    env = dict(os.environ, JEV_GLINER_PORT=str(port), PYTHONIOENCODING='utf-8')
     # stdin=PIPE + --watch-parent: si este proceso muere sin limpiar (cierre de la ventana, kill), el servicio detecta el EOF y termina.
     _gliner_proc = subprocess.Popen([py, os.path.join(ROOT, 'gliner_service.py'), '--watch-parent'], cwd=ROOT, stdin=subprocess.PIPE,
-                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags, env=env)
     atexit.register(stop_gliner)
-    return 'Servicio GLiNER local iniciado (la primera extracción carga el modelo y puede tardar 1-2 minutos; registro en gliner_service.log).'
+    return prefix + 'Servicio GLiNER local iniciado en el puerto %d (la primera extracción carga el modelo y puede tardar 1-2 minutos; registro en gliner_service.log).' % port
 
 
 def stop_gliner():

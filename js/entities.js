@@ -203,10 +203,14 @@
     try {
       const r = await fetch('api/gliner?health=1', { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal });
       let data = null; try { data = await r.json(); } catch (e) { /* sin JSON */ }
-      if (r.status === 200 && data && data.service === 'jev-gliner' && data.runtime_ready === false && data.load_error) h = { state: 'error', message: data.load_error };
+      const dg = data && typeof data.diagnosis === 'string' ? data.diagnosis : '';
+      if (r.status === 200 && data && data.service === 'jev-gliner' && data.runtime_ready === false && data.load_error) h = { state: 'deps', message: data.load_error, data };
       else if (r.status === 200 && data && data.service === 'jev-gliner') h = { state: !data.gliner2_installed ? 'noinstall' : data.runtime_ready === false ? 'starting' : 'ready', data, retry: data.gliner2_installed && data.runtime_ready === false };
-      else if (r.status === 503) h = { state: 'down', retry: true };
-      else if (data && typeof data.error === 'string' && [500, 502, 504].includes(r.status)) h = { state: 'error', message: data.error, retry: true };
+      else if (dg === 'foreign_service' || dg === 'port_busy') h = { state: 'conflict', diag: data };
+      else if (dg === 'service_exited') h = { state: 'crashed', diag: data };
+      else if (dg === 'not_installed') h = { state: 'noinstall', diag: data };
+      else if (r.status === 503) h = { state: 'down', retry: true, diag: data };
+      else if (data && typeof data.error === 'string' && [500, 502, 504].includes(r.status)) h = { state: 'error', message: data.error, retry: true, diag: data };
       else h = { state: 'noserver' };
     } catch (e) { h = e && e.name === 'AbortError' ? { state: 'error', message: 'La comprobación de GLiNER agotó el tiempo de espera.', retry: true } : { state: 'noserver', retry: /^https?:$/.test(window.location.protocol) }; } finally { clearTimeout(t); }
     if (h.retry && Date.now() < healthDeadline) {
@@ -224,19 +228,29 @@
     const map = {
       starting: [h.data ? 'Iniciando GLiNER…' : 'Sin respuesta de GLiNER · reintentando…', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
       ready: ['GLiNER disponible', 'bg-green-100 border-green-500 text-green-900'],
-      noinstall: ['servicio activo · gliner2 sin instalar', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
+      noinstall: ['GLiNER sin instalar · se usa la simulación', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
+      conflict: ['puerto ocupado por otro programa', 'bg-red-50 border-swiss-red text-red-900'],
+      crashed: ['el servicio GLiNER se cerró al arrancar', 'bg-red-50 border-swiss-red text-red-900'],
+      deps: ['GLiNER instalado, pero no carga', 'bg-red-50 border-swiss-red text-red-900'],
       down: ['servicio GLiNER apagado', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
       error: ['servicio GLiNER sin respuesta', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
       noserver: ['sin servidor local · solo simulación', 'bg-gray-100 border-gray-400 text-gray-800']
     };
     const m = map[h.state];
     pill.className = 'px-2 py-0.5 border ' + m[1]; pill.textContent = m[0];
+    const d = h.diag || {};
+    const start = '<code>INICIAR.bat</code> (Windows) o <code>sh iniciar.sh</code>';
+    const tech = (lines) => { const t = lines.filter(Boolean).join('\n'); return t ? '<details class="jx-diag-tech"><summary>Detalles técnicos (para copiar si pide ayuda)</summary><pre>' + esc(t) + '</pre></details>' : ''; };
+    const block = (title, steps, techLines) => '<span class="jx-diag-title">' + title + '</span>' + (steps.length ? '<ol class="jx-diag-steps">' + steps.map((x) => '<li>' + x + '</li>').join('') + '</ol>' : '') + tech(techLines || []);
     const msg = {
       starting: 'Esperando al servicio local. El estado se actualizará automáticamente cuando GLiNER esté disponible.',
-      noserver: 'Esta página no se está sirviendo desde el servidor local (o <code>/api/gliner</code> no responde). Abra la aplicación con <code>INICIAR.bat</code> (Windows) o <code>sh iniciar.sh</code>. Mientras tanto funciona la simulación.',
-      down: 'El servicio local todavía no responde. Si acaba de abrir INICIAR, espere unos segundos mientras inicializa las dependencias y pulse «Comprobar». Si persiste, cierre y vuelva a abrir <code>INICIAR.bat</code> (Windows) o <code>sh iniciar.sh</code>. Si aún no instaló GLiNER, ejecute antes <code>INSTALAR_GLINER</code>.',
-      noinstall: 'El servicio responde pero falta el paquete <code>gliner2</code>. Ejecute <code>INSTALAR_GLINER.bat</code> / <code>sh instalar_gliner.sh</code> y reinicie el servicio.',
-      error: esc(h.message || 'El servicio GLiNER no responde.') + ' El servidor de la aplicación respondió, pero no pudo verificar el motor. Consulte <code>gliner_service.log</code>; reinicie INICIAR tras terminar la instalación.',
+      noserver: block('La aplicación no se está sirviendo desde el servidor local.', ['Cierre esta pestaña y abra la aplicación con ' + start + ', no con doble clic en <code>index.html</code>.', 'Mientras tanto puede trabajar con «Simulación».']),
+      down: block('El servicio GLiNER todavía no responde.', ['Si acaba de abrir INICIAR, espere unos segundos y pulse «Comprobar».', 'Si persiste, cierre la ventana negra de INICIAR y vuelva a abrir ' + start + '.', 'Si nunca instaló GLiNER, ejecute antes <code>INSTALAR_GLINER</code>.'], [d.port ? 'puerto: ' + d.port : '']),
+      noinstall: block('GLiNER no está instalado en este equipo (la pestaña funciona con la simulación).', ['Ejecute <code>INSTALAR_GLINER.bat</code> (Windows) o <code>sh instalar_gliner.sh</code> y espere a que termine con «Instalación y prueba correctas».', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [d.python ? 'Python examinado: ' + d.python : '']),
+      conflict: block('Otro programa está usando el puerto de GLiNER' + (d.port ? ' (' + esc(d.port) + ')' : '') + ', por eso el motor no se puede verificar.', ['Cierre las demás ventanas de INICIAR u otras aplicaciones con GLiNER (por ejemplo, otra copia de esta consola o Atlas) y vuelva a abrir ' + start + ': la aplicación elegirá un puerto libre automáticamente.', 'Si el problema continúa, reinicie el equipo y abra solo esta aplicación.'], [d.conflict_detail || d.detail ? 'respuesta en el puerto: ' + (d.conflict_detail || d.detail) : '', d.port_conflict ? 'puerto en conflicto: ' + d.port_conflict : '']),
+      crashed: block('El servicio GLiNER se cerró al arrancar.', ['Ejecute de nuevo <code>INSTALAR_GLINER</code>: comprueba las dependencias y hace una prueba con el modelo.', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.', 'Si se repite, copie los «Detalles técnicos» y envíelos a quien le dé soporte.'], ['código de salida: ' + (d.exit_code === undefined ? '¿?' : d.exit_code), d.log_tail ? 'últimas líneas de gliner_service.log:\n' + d.log_tail : '']),
+      deps: block('GLiNER está instalado, pero sus dependencias (PyTorch) no cargan.', ['Ejecute de nuevo <code>INSTALAR_GLINER</code>: reinstala y prueba el paquete.', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [h.message ? 'error: ' + h.message : '', h.data && h.data.python_executable ? 'Python: ' + h.data.python_executable : '']),
+      error: block(esc(h.message || 'El servicio GLiNER no responde.'), ['Pulse «Comprobar» dentro de un minuto: la primera carga del modelo puede tardar.', 'Si persiste, cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [d.port ? 'puerto: ' + d.port : '', d.log_tail ? 'últimas líneas de gliner_service.log:\n' + d.log_tail : '']),
       ready: ''
     }[h.state];
     if (h.state === 'ready' && h.data) {
