@@ -81,7 +81,8 @@
               <select id="preset-select" class="border border-swiss-border px-2 py-1 bg-white"></select>
               <button data-act="load-preset" class="jx-btn-primary">Cargar</button>
             </div>
-            <p class="jx-tpl-note">Las <strong>de ejemplo</strong> vienen con la aplicación; <strong>mis plantillas</strong> son las que usted ha guardado. «Cargar» sustituye las preguntas actuales. <button id="def-tpl-delete" data-act="def-tpl-delete" class="jx-link-danger">Eliminar esta plantilla</button></p>
+            <p class="jx-tpl-note">Las <strong>de ejemplo</strong> vienen con la aplicación; <strong>mis plantillas</strong> son las que usted ha guardado. «Cargar» sustituye las preguntas actuales.</p>
+            <p id="def-tpl-manage" class="jx-tpl-note jx-tpl-manage" hidden><button id="def-tpl-delete" data-act="def-tpl-delete" class="jx-link-danger">Eliminar esta plantilla</button> <button id="def-tpl-export" data-act="def-tpl-export" class="jx-link">Exportar mis plantillas (.json)</button></p>
           </div>
 
           <div id="tpl-pane-blank" class="jx-tpl-pane hidden" data-origin="blank">
@@ -99,17 +100,6 @@
             <p class="jx-tpl-note">Archivo <code>.json</code> exportado desde esta consola (una o varias plantillas). Se añaden a «Mis plantillas» y la primera se carga en el esquema.</p>
           </div>
 
-          <details class="jx-tpl-save">
-            <summary>Guardar como plantilla propia</summary>
-            <p class="jx-tpl-note">Úselo cuando haya creado o modificado preguntas y quiera recuperarlas otro día desde «Mis plantillas».</p>
-            <div class="jx-tpl-row mt-2">
-              <label for="def-tpl-name" class="font-bold">Nombre:</label>
-              <input id="def-tpl-name" maxlength="60" placeholder="p. ej. Opiniones sobre IA" class="border border-swiss-border px-2 py-1">
-              <button data-act="def-tpl-save" class="jx-btn">Guardar en este navegador</button>
-              <button data-act="def-tpl-export" class="jx-btn">Exportar mis plantillas (.json)</button>
-            </div>
-            <p class="jx-tpl-note">«Exportar» descarga un archivo para compartirlo o abrirlo en otro equipo con «Desde mi equipo».</p>
-          </details>
           <p id="tpl-help" class="sr-only">Elija el origen de la plantilla y use el botón de ese apartado.</p>
         </fieldset>
 
@@ -120,6 +110,16 @@
           <button data-act="add-question" data-primitive="choice" class="px-2.5 py-1 text-xs font-mono border border-swiss-black hover:bg-swiss-black hover:text-white">+ Choice</button>
           <button data-act="add-question" data-primitive="score" class="px-2.5 py-1 text-xs font-mono border border-swiss-black hover:bg-swiss-black hover:text-white">+ Score</button>
           <button data-act="add-question" data-primitive="noul" class="px-2.5 py-1 text-xs font-mono border border-swiss-black hover:bg-swiss-black hover:text-white">+ Noul</button>
+        </div>
+
+        <!-- Solo aparece cuando las preguntas difieren de la plantilla cargada (o se han creado desde cero). -->
+        <div id="tpl-savebar" class="jx-savebar" hidden role="region" aria-labelledby="tpl-savebar-msg">
+          <p id="tpl-savebar-msg" class="jx-savebar-msg"></p>
+          <div class="jx-tpl-row">
+            <label for="def-tpl-name" class="sr-only">Nombre de la plantilla</label>
+            <input id="def-tpl-name" maxlength="60" placeholder="Nombre de la plantilla" class="border border-swiss-border px-2 py-1">
+            <button data-act="def-tpl-save" class="jx-btn-primary">Guardar como plantilla</button>
+          </div>
         </div>
       </section>
 

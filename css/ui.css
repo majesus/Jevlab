@@ -110,3 +110,11 @@
 /* Cabecera en móvil: la etiqueta «Banco de pruebas» se oculta para que no se superponga al título ni al estado. */
 @media (max-width:520px){.jx-hide-xs{display:none}}
 @media (max-width:520px){.jx-hdr{height:auto;flex-wrap:wrap;padding-top:.625rem;padding-bottom:.625rem;row-gap:.5rem}.jx-hdr > :last-child{margin-left:auto}}
+
+/* ── 1 · Definición: guardar al pie de las preguntas, solo cuando hay cambios ── */
+.jx-savebar{border:1px solid #111;border-left:4px solid #e60000;background:#fff;padding:.75rem 1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.jx-savebar[hidden]{display:none}
+.jx-savebar-msg{margin-bottom:.5rem;color:#333;font-size:11.5px;line-height:1.5}
+.jx-savebar input{flex:1 1 14rem;min-width:0}
+.jx-tpl-manage{display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+.jx-tpl-manage[hidden],.jx-link[hidden]{display:none}

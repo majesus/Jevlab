@@ -281,9 +281,9 @@ CONFIGURACIÓN AVANZADA
   Plantillas de preguntas (pestaña Definición): el bloque «Plantilla» ofrece
   tres orígenes: «Elegir de la lista» (plantillas de ejemplo o las suyas),
   «Nueva en blanco» (vacía el esquema) y «Desde mi equipo» (abre un .json
-  exportado; se añade a «Mis plantillas» y se carga). Para guardar la suya,
-  despliegue «Guardar como plantilla propia», escriba un nombre y
-  pulse «Guardar en este navegador». Aparece en «Mis plantillas» de la lista;
+  exportado; se añade a «Mis plantillas» y se carga). Al crear o modificar
+  preguntas aparece al pie de la lista «Guardar como plantilla»: escriba un
+  nombre y pulse el botón. Aparece en «Mis plantillas» de la lista;
   para recuperarla, selecciónela y pulse «Cargar». Se guardan el esquema completo y, como ejemplos, el texto
   individual o hasta 20 registros del lote (cada uno de 5000 caracteres como
   máximo). Solo se guardan esquemas válidos. Exportar/Importar funcionan como

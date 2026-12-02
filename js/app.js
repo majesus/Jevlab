@@ -351,6 +351,7 @@
     if (S.inputMode === 'batch') { const n = items.length; $('batch-summary').textContent = $('batch-summary').textContent.replace(/· \d+ registros con contenido/, '· ' + n + ' registros con contenido'); }
     const preset = getPreset(S.presetKey);
     $('sample-hint').textContent = preset ? 'Plantilla: ' + preset.label + ' · ' + preset.samples.length + ' ejemplos' : '';
+    updateSaveBar();
   }
 
   /* ───────────────────────── ejecución ───────────────────────── */
@@ -778,6 +779,24 @@
     const b = $('def-tpl-delete'); if (!b) return;
     const own = !!defCustom[$('preset-select').value];
     b.disabled = !own; b.hidden = !own;
+    const ex = $('def-tpl-export'); const anyOwn = Object.keys(defCustom).length > 0;
+    if (ex) ex.hidden = !anyOwn;
+    const box = $('def-tpl-manage'); if (box) box.hidden = !(own || anyOwn);
+  }
+  /* Barra «Guardar como plantilla» al pie de las preguntas: solo visible si el esquema difiere de la plantilla cargada. */
+  let tplBaseline = null; let tplOrigin = null; let saveBarShown = false;
+  function setTplBaseline(origin) { tplOrigin = origin; tplBaseline = JSON.stringify(specFromQuestions()); saveBarShown = false; updateSaveBar(); }
+  function updateSaveBar() {
+    const bar = $('tpl-savebar'); if (!bar) return;
+    const dirty = S.questions.length > 0 && tplBaseline !== null && JSON.stringify(specFromQuestions()) !== tplBaseline;
+    bar.hidden = !dirty;
+    if (!dirty) { saveBarShown = false; return; }
+    const p = tplOrigin && tplOrigin !== 'blank' ? getPreset(tplOrigin) : null;
+    const own = !!(p && defCustom[tplOrigin]);
+    $('tpl-savebar-msg').textContent = !p ? 'Preguntas nuevas sin guardar. Póngales un nombre para reutilizarlas desde «Mis plantillas».'
+      : own ? 'Ha modificado «' + p.label + '». Guárdela con el mismo nombre para actualizarla, o con otro para crear una nueva.'
+        : 'Ha modificado la plantilla de ejemplo «' + p.label + '». Guárdela con un nombre propio para reutilizarla; la de ejemplo no cambia.';
+    if (!saveBarShown) { $('def-tpl-name').value = own ? p.label : ''; saveBarShown = true; }
   }
   /* Origen de la plantilla (incluida o guardada / nueva en blanco / desde mi equipo): muestra solo el panel correspondiente. */
   function paintTplOrigin(origin) {
@@ -814,7 +833,7 @@
     const t = validDefTemplate({ label: name, questions: specFromQuestions(), samples });
     if (!t) { toast('No se pudo guardar: el esquema excede los límites de tamaño.'); return; }
     const id = defSlug(name); const existed = !!defCustom[id];
-    defCustom[id] = t; persistDefCustom(); S.presetKey = id; fillDefSelect(id); refreshDerived();
+    defCustom[id] = t; persistDefCustom(); S.presetKey = id; fillDefSelect(id); setTplBaseline(id); refreshDerived();
     toast((existed ? 'Plantilla «' + name + '» actualizada' : 'Plantilla «' + name + '» guardada') + ' · ' + Object.keys(t.questions).length + ' pregunta(s) (' + Object.keys(t.questions).join(', ') + '), ' + t.samples.length + ' texto(s) de ejemplo');
   }
   function deleteDefTemplate() {
@@ -853,7 +872,7 @@
     S.presetKey = key; S.questions = questionsFromPreset(p.questions); S.sampleIdx = 0;
     S.single = p.samples.length ? p.samples[0].text : ''; $('single-text').value = S.single;
     $('preset-select').value = key; paintDefTplButtons();
-    renderQuestions(); refreshDerived(); if (!quiet) toast('Plantilla «' + p.label + '» cargada');
+    renderQuestions(); setTplBaseline(key); refreshDerived(); if (!quiet) toast('Plantilla «' + p.label + '» cargada');
   }
 
   function loadSamplesAsBatch() {
@@ -930,7 +949,7 @@
       case 'def-tpl-export': exportDefTemplates(); break;
       case 'def-tpl-import': $('def-tpl-file').click(); break;
       case 'load-preset': loadPreset($('preset-select').value); break;
-      case 'def-new': S.questions = []; $('def-tpl-name').value = ''; renderQuestions(); refreshDerived(); toast('Esquema vacío: añada sus preguntas con «+ Choice», «+ Score» o «+ Noul» y guárdelas con «Guardar el esquema actual como plantilla»'); break;
+      case 'def-new': S.questions = []; $('def-tpl-name').value = ''; renderQuestions(); setTplBaseline('blank'); refreshDerived(); toast('Esquema vacío: añada preguntas con «+ Choice», «+ Score» o «+ Noul»; al pie aparecerá «Guardar como plantilla»'); break;
       case 'load-samples': loadSamplesAsBatch(); break;
       case 'next-sample': nextSample(); break;
       case 'add-question': { const nq = newQuestion(el.dataset.primitive, uniqueName(el.dataset.primitive === 'choice' ? 'clasificacion' : el.dataset.primitive === 'score' ? 'puntuacion' : 'criterio')); S.questions.push(nq); renderQuestions(); refreshDerived(); break; }
