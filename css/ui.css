@@ -60,20 +60,25 @@
 .jx-proto-note{grid-column:1/-1}
 @media (max-width:640px){.jx-proto-pre{height:20rem}}
 
-/* ── 2 · Resultados: respuestas clave (fluorescente + marca textual) ── */
-.jx-key-tag{display:inline-block;background:#e9ff1f;color:#111;border:1px solid #111;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:800;letter-spacing:.06em;padding:0 .3rem;line-height:1.5;white-space:nowrap;vertical-align:baseline}
-.jx-key-row{background:#f2ff5c;box-shadow:inset 4px 0 0 #111;padding-left:.375rem;padding-right:.25rem}
+/* ── 2 · Resultados: respuestas clave (fondo fluorescente sobrio + borde fino; sin etiquetas repetidas) ── */
+.jx-key-row{background:#f4ff7a;box-shadow:inset 2px 0 0 #111;padding-left:.375rem;padding-right:.25rem}
 .jx-key-row .bg-swiss-grayLight{background:#fff}
-@media (forced-colors:active){.jx-key-tag{border:2px solid CanvasText}.jx-key-row{outline:2px solid CanvasText}}
-.jx-keybar{background:#fff;border:1px solid #e2e2e6;border-left:6px solid #e9ff1f;padding:.875rem 1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
-.jx-keybar-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem}
-.jx-keybar h3{font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:12px;display:flex;align-items:center;gap:.5rem}
-.jx-keybar-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.jx-keybar-ctrl input{width:4.5rem;border:1px solid #e2e2e6;padding:.125rem .375rem}
-.jx-keybar-help{margin-top:.5rem;color:#333;font-size:11px;line-height:1.6;max-width:110ch}
-.jx-keybar-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.25rem;margin-top:.625rem;padding-top:.5rem;border-top:1px solid #ededf0;font-size:11px}
-.jx-keybar-bottom label{display:flex;align-items:center;gap:.375rem;cursor:pointer}
-#key-count{font-weight:700}
+.jx-key-mark{background:#f4ff7a;box-shadow:inset 0 -1px 0 #111;padding:0 .2rem}
+@media (forced-colors:active){.jx-key-row,.jx-key-mark{outline:1px solid CanvasText}}
+.jx-keybar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.25rem;background:#fff;border:1px solid #e2e2e6;padding:.625rem 1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:#333}
+.jx-keybar-title{display:flex;align-items:center;gap:.5rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:11px;color:#111}
+.jx-key-swatch{width:.875rem;height:.875rem;background:#f4ff7a;box-shadow:inset 2px 0 0 #111;border:1px solid #d6dc6a}
+.jx-keybar-field{display:flex;align-items:center;gap:.375rem}
+.jx-keybar-field input{width:4.25rem;border:1px solid #e2e2e6;padding:.125rem .375rem;background:#fff}
+.jx-keybar-count{color:#555}
+.jx-keybar-check{display:flex;align-items:center;gap:.375rem;cursor:pointer}
+.jx-keybar-info{margin-left:auto}
+.jx-keybar-info > summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:#555}
+.jx-keybar-info[open]{flex-basis:100%;margin-left:0}
+.jx-keybar-info p{margin-top:.375rem;line-height:1.55;max-width:90ch}
+.jx-link{text-decoration:underline;text-underline-offset:3px;color:#555}
+.jx-link:hover{color:#e60000}
+.jx-btn-sm{font-size:11px;padding:.0625rem .5rem;margin-left:.375rem}
 
 /* ── 3 · Entidades: qué puede y qué no puede hacer GLiNER ── */
 .jx-scope{background:#fff;border:1px solid #e2e2e6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.55}

@@ -197,7 +197,7 @@
   }
 
   async function probeHealth() {
-    const pill = $('ner-status'); pill.textContent = 'comprobando…';
+    const pill = $('ner-status'); pill.textContent = 'GLiNER: comprobando…';
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
     let h;
     try {
@@ -226,40 +226,42 @@
   function paintStatus() {
     const h = N.health || { state: 'noserver' }; const pill = $('ner-status'); const box = $('ner-setup');
     const map = {
-      starting: [h.data ? 'Iniciando GLiNER…' : 'Sin respuesta de GLiNER · reintentando…', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
-      ready: ['GLiNER disponible', 'bg-green-100 border-green-500 text-green-900'],
-      noinstall: ['GLiNER sin instalar · se usa la simulación', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
-      conflict: ['puerto ocupado por otro programa', 'bg-red-50 border-swiss-red text-red-900'],
-      crashed: ['el servicio GLiNER se cerró al arrancar', 'bg-red-50 border-swiss-red text-red-900'],
-      deps: ['GLiNER instalado, pero no carga', 'bg-red-50 border-swiss-red text-red-900'],
-      down: ['servicio GLiNER apagado', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
-      error: ['servicio GLiNER sin respuesta', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
-      noserver: ['sin servidor local · solo simulación', 'bg-gray-100 border-gray-400 text-gray-800']
+      starting: ['GLiNER: cargando…', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
+      ready: ['GLiNER: listo', 'bg-green-100 border-green-500 text-green-900'],
+      noinstall: ['GLiNER: no instalado', 'bg-gray-100 border-gray-400 text-gray-800'],
+      down: ['GLiNER: sin respuesta', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
+      conflict: ['GLiNER: puerto ocupado por otro programa', 'bg-red-50 border-swiss-red text-red-900'],
+      crashed: ['GLiNER: se cerró al arrancar', 'bg-red-50 border-swiss-red text-red-900'],
+      deps: ['GLiNER: instalado, pero no carga', 'bg-red-50 border-swiss-red text-red-900'],
+      error: ['GLiNER: sin respuesta', 'bg-yellow-100 border-yellow-500 text-yellow-900'],
+      noserver: ['Sin servidor local · solo simulación', 'bg-gray-100 border-gray-400 text-gray-800']
     };
-    const m = map[h.state];
+    const m = map[h.state] || map.error;
     pill.className = 'px-2 py-0.5 border ' + m[1]; pill.textContent = m[0];
     const d = h.diag || {};
-    const start = '<code>INICIAR.bat</code> (Windows) o <code>sh iniciar.sh</code>';
-    const tech = (lines) => { const t = lines.filter(Boolean).join('\n'); return t ? '<details class="jx-diag-tech"><summary>Detalles técnicos (para copiar si pide ayuda)</summary><pre>' + esc(t) + '</pre></details>' : ''; };
-    const block = (title, steps, techLines) => '<span class="jx-diag-title">' + title + '</span>' + (steps.length ? '<ol class="jx-diag-steps">' + steps.map((x) => '<li>' + x + '</li>').join('') + '</ol>' : '') + tech(techLines || []);
+    const start = '<code>INICIAR</code>';
+    const retry = ' <button type="button" data-act="ner-check" class="jx-btn jx-btn-sm">Reintentar</button>';
+    const tech = (lines) => { const t = lines.filter(Boolean).join('\n'); return t ? '<details class="jx-diag-tech"><summary>Detalles técnicos</summary><pre>' + esc(t) + '</pre></details>' : ''; };
+    const line = (text, techLines) => '<p>' + text + retry + '</p>' + tech(techLines || []);
+    const portLine = d.port ? 'puerto del servicio: ' + d.port : '';
+    const logLine = d.log_tail ? 'últimas líneas de gliner_service.log:\n' + d.log_tail : '';
     const msg = {
-      starting: 'Esperando al servicio local. El estado se actualizará automáticamente cuando GLiNER esté disponible.',
-      noserver: block('La aplicación no se está sirviendo desde el servidor local.', ['Cierre esta pestaña y abra la aplicación con ' + start + ', no con doble clic en <code>index.html</code>.', 'Mientras tanto puede trabajar con «Simulación».']),
-      down: block('El servicio GLiNER todavía no responde.', ['Si acaba de abrir INICIAR, espere unos segundos y pulse «Comprobar».', 'Si persiste, cierre la ventana negra de INICIAR y vuelva a abrir ' + start + '.', 'Si nunca instaló GLiNER, ejecute antes <code>INSTALAR_GLINER</code>.'], [d.port ? 'puerto: ' + d.port : '']),
-      noinstall: block('GLiNER no está instalado en este equipo (la pestaña funciona con la simulación).', ['Ejecute <code>INSTALAR_GLINER.bat</code> (Windows) o <code>sh instalar_gliner.sh</code> y espere a que termine con «Instalación y prueba correctas».', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [d.python ? 'Python examinado: ' + d.python : '']),
-      conflict: block('Otro programa está usando el puerto de GLiNER' + (d.port ? ' (' + esc(d.port) + ')' : '') + ', por eso el motor no se puede verificar.', ['Cierre las demás ventanas de INICIAR u otras aplicaciones con GLiNER (por ejemplo, otra copia de esta consola o Atlas) y vuelva a abrir ' + start + ': la aplicación elegirá un puerto libre automáticamente.', 'Si el problema continúa, reinicie el equipo y abra solo esta aplicación.'], [d.conflict_detail || d.detail ? 'respuesta en el puerto: ' + (d.conflict_detail || d.detail) : '', d.port_conflict ? 'puerto en conflicto: ' + d.port_conflict : '']),
-      crashed: block('El servicio GLiNER se cerró al arrancar.', ['Ejecute de nuevo <code>INSTALAR_GLINER</code>: comprueba las dependencias y hace una prueba con el modelo.', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.', 'Si se repite, copie los «Detalles técnicos» y envíelos a quien le dé soporte.'], ['código de salida: ' + (d.exit_code === undefined ? '¿?' : d.exit_code), d.log_tail ? 'últimas líneas de gliner_service.log:\n' + d.log_tail : '']),
-      deps: block('GLiNER está instalado, pero sus dependencias (PyTorch) no cargan.', ['Ejecute de nuevo <code>INSTALAR_GLINER</code>: reinstala y prueba el paquete.', 'Cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [h.message ? 'error: ' + h.message : '', h.data && h.data.python_executable ? 'Python: ' + h.data.python_executable : '']),
-      error: block(esc(h.message || 'El servicio GLiNER no responde.'), ['Pulse «Comprobar» dentro de un minuto: la primera carga del modelo puede tardar.', 'Si persiste, cierre la ventana de INICIAR y vuelva a abrir ' + start + '.'], [d.port ? 'puerto: ' + d.port : '', d.log_tail ? 'últimas líneas de gliner_service.log:\n' + d.log_tail : '']),
-      ready: ''
-    }[h.state];
+      starting: line('El servicio local está arrancando; el estado se actualizará solo.', [portLine]),
+      noserver: line('Abra la aplicación con ' + start + ' (no con doble clic en <code>index.html</code>) para usar GLiNER. Mientras tanto funciona la simulación.'),
+      down: line('El servicio no responde. Si acaba de abrir ' + start + ', espere unos segundos; si persiste, cierre su ventana y vuelva a abrirla.', [portLine, logLine]),
+      noinstall: line('Ejecute <code>INSTALAR_GLINER</code> una vez y vuelva a abrir ' + start + '. Mientras tanto funciona la simulación.', [d.python ? 'Python examinado: ' + d.python : '']),
+      conflict: line((d.program ? esc(d.program.charAt(0).toUpperCase() + d.program.slice(1)) : 'Otro programa') + ' ocupa el puerto ' + esc(d.port || '') + '. Ciérrelo o vuelva a abrir ' + start + ', que buscará un puerto libre.', [d.detail || d.conflict_detail ? 'respuesta en el puerto: ' + (d.detail || d.conflict_detail) : '', portLine]),
+      crashed: line('El servicio se cerró al arrancar. Ejecute de nuevo <code>INSTALAR_GLINER</code> y vuelva a abrir ' + start + '.', ['código de salida: ' + (d.exit_code === undefined ? '—' : d.exit_code), logLine]),
+      deps: line('GLiNER está instalado, pero PyTorch no carga. Ejecute de nuevo <code>INSTALAR_GLINER</code> y vuelva a abrir ' + start + '.', [h.message ? 'error: ' + h.message : '', h.data && h.data.python_executable ? 'Python: ' + h.data.python_executable : '']),
+      error: line(esc(h.message || 'El servicio GLiNER no responde.') + ' La primera carga del modelo puede tardar uno o dos minutos.', [portLine, logLine])
+    }[h.state] || '';
     if (h.state === 'ready' && h.data) {
-      const d = h.data;
+      const dd = h.data;
       box.classList.remove('hidden');
-      const mi = modelInfo(d); const mName = mi ? mi.model : d.model; const mErr = mi ? mi.load_error : d.load_error;
-      box.innerHTML = 'Modelo (' + (modelKey() === 'multi' ? 'multilingüe' : 'inglés') + '): <code>' + esc(mName) + '</code> · ' + (modelLoaded(d) ? 'cargado en memoria' : 'se cargará en la primera extracción (puede tardar 1–2 minutos)') + (mErr ? ' · <strong>error de carga: ' + esc(mErr) + '</strong>' : '') + ' · <button data-act="ner-check" class="underline">Comprobar</button>';
+      const mi = modelInfo(dd); const mName = mi ? mi.model : dd.model; const mErr = mi ? mi.load_error : dd.load_error;
+      box.innerHTML = '<p>Modelo ' + (modelKey() === 'multi' ? 'multilingüe' : 'inglés') + ': <code>' + esc(mName) + '</code> · ' + (modelLoaded(dd) ? 'cargado en memoria' : 'se cargará en la primera extracción (1–2 minutos)') + (mErr ? ' · <strong>error de carga: ' + esc(mErr) + '</strong>' : '') + retry + '</p>';
     } else {
-      box.classList.remove('hidden'); box.innerHTML = msg + ' <button data-act="ner-check" class="underline">Comprobar</button>';
+      box.classList.remove('hidden'); box.innerHTML = msg;
     }
   }
 
@@ -318,7 +320,7 @@
     try {
       let health = N.health; if (pref !== 'sim' && (!health || health.state !== 'ready')) health = await checkHealth();
       const useModel = pref === 'gliner' || (pref === 'auto' && health && health.state === 'ready');
-      if (pref === 'gliner' && !(health && health.state === 'ready')) { A.banner('error', 'GLiNER local no está disponible (ver el estado del motor). Use «Automático» o «Simulación».'); return; }
+      if (pref === 'gliner' && !(health && health.state === 'ready')) { A.banner('error', 'GLiNER local no está listo: ' + (($('ner-status') || {}).textContent || 'estado desconocido').replace(/^GLiNER: /, '') + '. Pulse «Reintentar» junto al estado del motor, o use «Automático» o «Simulación».'); return; }
       let result = null; let fallbackNote = '';
       if (useModel) {
         const t0 = performance.now();
@@ -372,7 +374,7 @@
       // El motor se fija una vez para todo el lote: no se mezclan GLiNER y simulación entre registros.
       let engine;
       if (pref === 'sim') engine = 'sim';
-      else if (pref === 'gliner') { if (!ready) { A.banner('error', 'GLiNER local no está disponible (ver el estado del motor). Use «Automático» o «Simulación».'); return; } engine = 'gliner'; }
+      else if (pref === 'gliner') { if (!ready) { A.banner('error', 'GLiNER local no está listo: ' + (($('ner-status') || {}).textContent || 'estado desconocido').replace(/^GLiNER: /, '') + '. Pulse «Reintentar» junto al estado del motor, o use «Automático» o «Simulación».'); return; } engine = 'gliner'; }
       else if (ready && modelLoaded(health.data)) engine = 'gliner';
       else { engine = 'sim'; notes.push(ready ? 'GLiNER aún no tiene el modelo en memoria: todo el lote se procesó con la simulación léxica. Para usar el modelo elija «GLiNER local» y espere a su carga.' : 'GLiNER local no disponible: todo el lote se procesó con la simulación léxica.'); }
       if (items.length > BATCH_MAX[engine]) { A.banner('error', 'El lote tiene ' + items.length.toLocaleString('es-ES') + ' registros; el máximo con ' + (engine === 'gliner' ? 'GLiNER' : 'la simulación') + ' es ' + BATCH_MAX[engine].toLocaleString('es-ES') + '. Divídalo en varios archivos.'); return; }
@@ -481,6 +483,8 @@
     syncWithDefinition();
     $('ner-text').addEventListener('input', () => { N.userText = true; updateCount(); });
     if ($('ner-model')) $('ner-model').addEventListener('change', () => paintStatus());
+    // Al cambiar de motor se retira el aviso de la extracción anterior (p. ej. «GLiNER local no está disponible»), que ya no aplica.
+    document.querySelectorAll('input[name=ner-engine]').forEach((r) => r.addEventListener('change', () => A.banner(null)));
     $('ner-threshold').addEventListener('input', (e) => { $('ner-threshold-out').textContent = Number(e.target.value).toFixed(2); });
     $('ner-labels').addEventListener('input', (e) => {
       const el = e.target; const l = N.labels.find((x) => String(x.uid) === el.dataset.nl); if (!l) return;

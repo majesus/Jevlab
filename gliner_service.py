@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Servicio local GLiNER2 para JEV // System One Playground.
 
-    python gliner_service.py              # arranca en http://127.0.0.1:8765
+    python gliner_service.py              # arranca en http://127.0.0.1:8790
     python gliner_service.py --check      # diagnostica el entorno sin cargar el modelo
     python gliner_service.py --selftest   # carga el modelo inglés y extrae entidades de un texto de prueba
     python gliner_service.py --selftest --multi   # ídem con el modelo multilingüe
@@ -31,6 +31,7 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import sys
 import threading
 import time
@@ -40,9 +41,9 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 try:
-    PORT = int(os.getenv("JEV_GLINER_PORT", "8765") or "8765")
+    PORT = int(os.getenv("JEV_GLINER_PORT", "8790") or "8790")
 except ValueError:
-    PORT = 8765
+    PORT = 8790
 DEFAULT_MODEL = "fastino/gliner2.5-base-v1"
 DEFAULT_MODEL_MULTI = "fastino/gliner2-multi-v1"
 MODEL_KEYS = ("en", "multi")
@@ -279,7 +280,13 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     # En Windows SO_REUSEADDR deja que dos procesos compartan el puerto y las peticiones llegan al antiguo:
     # se desactiva para que un puerto ocupado se detecte como error en lugar de quedar enmascarado.
-    allow_reuse_address = os.name != "nt"
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+
+    def server_bind(self):
+        # Windows: uso exclusivo del puerto, para que ningún otro programa pueda abrirlo encima mientras el servicio vive.
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -421,7 +428,7 @@ def main(argv: list[str]) -> int:
     except OSError as exc:
         print(f"No se pudo abrir {HOST}:{PORT} ({exc}). Otro programa usa ese puerto (¿otra copia del servicio u otra aplicación?). "
               "Ciérrelo o cambie el puerto con JEV_GLINER_PORT.", flush=True)
-        return 1
+        return 3  # jev_server.py reconoce este código y relanza el servicio en un puerto libre
     if "--watch-parent" in argv:
         def _watch() -> None:
             try:
