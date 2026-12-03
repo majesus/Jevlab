@@ -342,12 +342,33 @@ def gliner_port():
     return _gliner_port_override or configured_gliner_port()
 
 
+def port_is_bindable(port):
+    """True si 127.0.0.1:port puede abrirse ahora (nadie lo usa). Con uso exclusivo en Windows, para detectar también
+    a quien lo tenga abierto en 0.0.0.0."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind(('127.0.0.1', port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
 def probe_gliner_port(port, timeout=1.0):
     """Identifica qué escucha en 127.0.0.1:port.
     Devuelve ('free', None) si nadie escucha, ('jev', datos) si es el servicio GLiNER de esta aplicación,
     o ('foreign', descripción) si responde otro programa (p. ej. el servicio de otra aplicación en el mismo puerto)."""
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
+    # Primero se comprueba si el puerto puede abrirse: si nadie lo usa, la respuesta es inmediata. Conectar a un puerto
+    # libre no sirve en Windows, donde el rechazo en 127.0.0.1 tarda ~2 s y se confundía con «acepta pero no responde».
+    if port_is_bindable(port):
+        return 'free', None
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=max(timeout, 3.0))
     try:
+        conn.connect()
+        conn.sock.settimeout(timeout)
         conn.request('GET', '/health', headers={'Accept': 'application/json'})
         resp = conn.getresponse()
         body = resp.read(65536)
