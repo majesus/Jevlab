@@ -408,9 +408,20 @@ def gliner_diagnosis():
 def call_service(method, path, payload, timeout):
     """Llama al servicio GLiNER local (destino fijo 127.0.0.1; nunca a través de un proxy). Devuelve (status, bytes)."""
     port = gliner_port()
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
+    # Si esta aplicación no arrancó el servicio (no instalado, puerto bloqueado) o el proceso ya terminó, se informa de la
+    # causa sin esperar a la red: en Windows una conexión rechazada en 127.0.0.1 tarda ~2 s y llegaba como «sin respuesta».
+    proc = _gliner_proc
+    known = _gliner_diag.get('diagnosis')
+    if method == 'GET' and known in ('not_installed', 'port_busy') and (proc is None or proc.poll() is not None):
+        if known == 'not_installed':
+            raise ApiError(503, 'GLiNER no está instalado en el entorno que usa la aplicación.', extra=gliner_diagnosis())
+        raise ApiError(503, 'El puerto del servicio GLiNER está ocupado por otro programa.', extra=gliner_diagnosis())
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=4)
     try:
-        conn.connect()
+        try:
+            conn.connect()
+        except socket.timeout:
+            raise ConnectionRefusedError('sin respuesta al conectar con 127.0.0.1:%d' % port)
         conn.sock.settimeout(timeout)
         headers = {'Accept': 'application/json'}
         if method == 'POST':
